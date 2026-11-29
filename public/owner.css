@@ -214,7 +214,7 @@ body.ov-lock { overflow: hidden; }
 .ov-petgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 26px; }
 .ov-pet { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--ov-line); border-radius: 22px; overflow: hidden; box-shadow: 0 6px 24px #0f172a0a; transition: transform .15s, box-shadow .15s; }
 .ov-pet:hover { transform: translateY(-3px); box-shadow: 0 16px 36px #0f172a1a; }
-.ov-pet-ph { position: relative; aspect-ratio: 4 / 3; background: #e2e8f0; overflow: hidden; } .ov-pet-ph .ov-pimg { width: 100%; height: 100%; border: 15px solid #fff; box-sizing: border-box; border-radius: 0; }
+.ov-pet-ph { position: relative; aspect-ratio: 4 / 3; background: var(--ov-card); overflow: hidden; } .ov-pet-ph .ov-pimg { display: block; width: 100%; height: 100%; border: 15px solid var(--ov-card); box-sizing: border-box; border-radius: 0; object-fit: cover; }
 .ov-pill { position: absolute; left: 16px; top: 16px; background: #ffffffee; color: var(--ov-ink); padding: 8px 14px; border-radius: 30px; font-size: 14px; font-weight: 700; box-shadow: 0 4px 12px #0f172a22; }
 .ov-pet-b { padding: 24px 26px 8px; flex: 1; } .ov-pet-b h3 { font-size: 24px; letter-spacing: -.4px; } .ov-pet-b > p { margin: 4px 0 14px; color: var(--ov-muted); font-size: 16px; }
 .ov-chips { display: flex; flex-wrap: wrap; gap: 10px; } .ov-chips span { background: #f1f5f9; padding: 8px 14px; border-radius: 20px; font-size: 14.5px; font-weight: 600; color: #475569; }
@@ -1427,110 +1427,3 @@ html.theme-dark .ov-bellpanel { background: #29342e; color: #dce5df; border-colo
 .ov-app.theme-dark .ov-pet-menu-list button { color: #e1ece4; }
 .ov-app.theme-dark .ov-pet-menu-list button:hover { background: #394b41; }
 .ov-app.theme-dark .ov-pet-menu-list button.danger { color: #ffaaa5; }
-
-
-/* Screenshot fixes: owner portal responsive layout, pet imagery and contrast. */
-.ov-content { min-width: 0; }
-.ov-content > .ov-card + .ov-card,
-.ov-content > section.ov-card + section.ov-card {
-  margin-top: 22px;
-  clear: both;
-}
-.ov-card-head {
-  flex-wrap: wrap;
-  align-items: flex-start;
-  min-width: 0;
-}
-.ov-card-head > div {
-  flex: 1 1 360px;
-  min-width: 0;
-}
-.ov-card-head p {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-.ov-card-head > .ov-status {
-  flex: 0 0 auto;
-  max-width: 100%;
-  white-space: normal;
-}
-.ov-pet-cover .ov-pimg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  border: 4px solid #dce8e1;
-  border-radius: 14px;
-}
-.ov-pet-ph:not(.ov-pet-cover) {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  max-height: 260px;
-  min-height: 150px;
-  background: #e2e8f0;
-}
-.ov-pet-ph:not(.ov-pet-cover) > .ov-pimg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  max-height: 260px;
-  object-fit: cover;
-  border: 0;
-}
-.ov-pet-ph:not(.ov-pet-cover) > .ov-avatar {
-  display: grid;
-  place-items: center;
-  width: 84px;
-  height: 84px;
-  border-radius: 24px;
-  margin: auto;
-}
-.ov-narrow {
-  width: 100%;
-  max-width: 1200px;
-}
-#owner-profile-form .ov-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-}
-#owner-profile-form .ov-grid > * { min-width: 0; }
-#owner-profile-form textarea,
-#owner-profile-form input { max-width: 100%; }
-.ov-app .ov-pet-b,
-.ov-app .ov-pet-b h3,
-.ov-app .ov-pet-b p,
-.ov-app .ov-pet-b small,
-.ov-app .ov-pet-b b {
-  color: #263b32;
-}
-.ov-app .ov-pet-b h3 { font-weight: 800; }
-.ov-app .ov-pet-b p { color: #607568; }
-.ov-app .ov-pet-a {
-  background: #f7faf8;
-  border-top: 1px solid #e4ece7;
-}
-.ov-app.theme-dark .ov-pet-b,
-.ov-app.theme-dark .ov-pet-b h3,
-.ov-app.theme-dark .ov-pet-b p,
-.ov-app.theme-dark .ov-pet-b small,
-.ov-app.theme-dark .ov-pet-b b {
-  color: #e8eee9;
-}
-.ov-app.theme-dark .ov-pet-b p { color: #b9c8bf; }
-.ov-app.theme-dark .ov-pet-a {
-  background: #202d26;
-  border-top-color: #3d5045;
-}
-.ov-side {
-  scrollbar-width: thin;
-  scrollbar-color: #52665b #0a1628;
-}
-.ov-side nav { min-width: 0; scrollbar-gutter: stable; }
-@media (max-width: 760px) {
-  #owner-profile-form .ov-grid { grid-template-columns: minmax(0, 1fr); }
-  .ov-card-head > div { flex-basis: 100%; }
-  .ov-card-head > .ov-status { align-self: flex-start; }
-}
