@@ -14,7 +14,7 @@ export default function Home() {
 
       <section className="hero container">
         <div className="hero-copy">
-          <p className="eyebrow"><span className="dot" /> YOUR PET'S HAPPY PLACE</p>
+          <p className="eyebrow"><span className="dot" /> YOUR PET&apos;S HAPPY PLACE</p>
           <h1>Big love.<br /><em>Healthy paws.</em></h1>
           <p className="lead">Exceptional veterinary care, with a little extra love in every visit.</p>
           <div className="hero-actions"><a className="button button-dark" href="mailto:hello@pawcare.example">Schedule a visit <span>↗</span></a><a className="text-link" href="#services">Explore our care <span>↓</span></a></div>
