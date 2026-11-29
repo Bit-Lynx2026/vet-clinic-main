@@ -6,10 +6,10 @@ services:
     runtime: docker
     plan: free
     region: singapore
-    branch: fix/pet-photo-uploads
+    branch: main
     autoDeployTrigger: commit
-    dockerfilePath: ./vet-clinic-main/Dockerfile
-    dockerContext: ./vet-clinic-main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /api/health.php
     envVars:
       - key: PORT
