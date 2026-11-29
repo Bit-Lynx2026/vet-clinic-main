@@ -3844,3 +3844,23 @@ html.theme-dark :is(.mbox, .modal-box, .dialog-box, .dialog-content, .modal-cont
   .logout-confirm-dialog .acts { flex-direction: column-reverse; }
   .logout-confirm-dialog .acts .btn { width: 100%; }
 }
+
+
+/* Desktop/table layout and sidebar polish from the visual QA screenshots. */
+.app > .sb { min-width: 0; }
+.app .sb nav {
+  min-width: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #64766c #0a1628;
+  scrollbar-gutter: stable;
+}
+.app .mn,
+.app .ct { min-width: 0; width: 100%; }
+.app .ct { max-width: none; }
+.app .tb { width: 100%; min-width: 0; }
+.app .tb .rt { width: 100%; min-width: 100%; }
+.app .tb { overflow-x: auto; }
+@media (min-width: 1101px) {
+  .app > .sb { flex: 0 0 17.5em; }
+  .app .mn { flex: 1 1 0; }
+}
