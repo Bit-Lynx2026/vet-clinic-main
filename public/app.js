@@ -393,7 +393,7 @@ const PAGES = {
 };
 
 async function loadAppointmentsFromDatabase() {
-  const response = await fetch('api/appointments.php?action=list', {credentials:'same-origin'});
+  const response = await fetch('api/appointments.php?action=list&page=1&limit=100', {credentials:'same-origin'});
   const result = await response.json().catch(() => ({success:false,message:'Invalid server response.'}));
   if (!response.ok || !result.success) throw new Error(result.message || 'Unable to load appointments.');
   D.appointments = (result.appointments || []).map(a => ({
@@ -413,11 +413,19 @@ async function apiJson(url, body) {
   if (!response.ok || !result.success) throw new Error(result.message || "Request failed.");
   return result;
 }
+async function apiJsonAllPages(url) {
+  const parsed=new URL(url,location.href); parsed.searchParams.set('page','1'); parsed.searchParams.set('limit','100');
+  const first=await apiJson(parsed.toString()); const key=Object.keys(first).find(k=>Array.isArray(first[k]));
+  if(!key||!first.pagination||first.pagination.pages<=1)return first;
+  const rows=[...first[key]];
+  for(let page=2;page<=first.pagination.pages;page++){parsed.searchParams.set('page',String(page));const next=await apiJson(parsed.toString());rows.push(...(next[key]||[]));}
+  return {...first,[key]:rows,pagination:{...first.pagination,loaded:rows.length}};
+}
 const recordRequest = (resource, action, body) => apiJson(`api/records.php?resource=${resource}&action=${action}`, body);
 async function loadRecordsFromDatabase() {
   try {
     const [pets, vax, adopt, meta, settings, adoptionApps] = await Promise.all([
-      apiJson("api/records.php?resource=pets"), apiJson("api/records.php?resource=vaccinations"), apiJson("api/records.php?resource=adoption"),
+      apiJsonAllPages("api/records.php?resource=pets"), apiJsonAllPages("api/records.php?resource=vaccinations"), apiJsonAllPages("api/records.php?resource=adoption"),
       apiJson("api/records.php?resource=meta"), apiJson("api/records.php?resource=settings"), apiJson("api/adoption_applications.php?action=list").catch(error => ({applications:[], error:error.message})),
     ]);
     D.pets = (pets.pets || []).map((p) => ({ id: Number(p.id), name: p.name || "", species: p.species || "", breed: p.breed || "", owner: p.owner_name || "", ownerEmail: p.owner_email || "", phone: p.owner_phone || "", address: p.address || "", age: p.age || "", gender: p.gender || "Unknown", notes: p.notes || "", photo: p.photo_path || "", added: String(p.created_at || "").slice(0, 10) }));
