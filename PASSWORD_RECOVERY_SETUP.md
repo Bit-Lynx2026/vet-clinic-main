@@ -1,17 +1,25 @@
-# VETCARE account recovery
+# VETCARE password recovery
 
-VETCARE does not provide automated password-reset emails. The Resend integration and reset-link endpoints have been removed to keep the project deployable without paid email services or a custom domain.
+VETCARE supports email-based password recovery using a single-use reset token. Existing PHP password hashing, login throttling, sessions, and roles are retained.
 
-## If a user forgets their password
+## Vercel environment variables
 
-- The sign-in page directs the user to contact the clinic administrator.
-- The administrator must handle the request through the clinic's approved account-management procedure.
-- Never ask users to send passwords in chat, email, or support messages.
-- Do not manually set a plaintext password in the database. Passwords must remain securely hashed.
+Configure these values for Production, Preview, and Development as needed:
 
-## Authentication security
+- `RESEND_API_KEY`: Resend API key (keep secret; never add to frontend code).
+- `PASSWORD_RESET_FROM`: verified sender email address, e.g. `VETCARE <no-reply@your-verified-domain.example>`. The endpoint accepts a sender string; verify the sender/domain in Resend.
+- `APP_URL`: absolute HTTPS origin of this deployment, e.g. `https://vet-clinic-main.vercel.app` (no path).
 
-- Passwords are stored using PHP's server-side `password_hash()`.
-- Login attempts are rate-limited in PostgreSQL.
-- PHP sessions and existing role-based access remain unchanged.
-- Existing password-reset database columns may remain in older databases for compatibility; they are no longer used by the application.
+After adding variables, redeploy so the PHP runtime receives them.
+
+## Flow and safeguards
+
+- The login page has a Forgot password link.
+- Recovery email responses do not disclose whether an email belongs to an active account.
+- Reset tokens are generated using cryptographically secure randomness; only SHA-256 hashes are stored.
+- Links expire after 30 minutes and are single-use.
+- Request and completion endpoints are rate-limited.
+- Completing a reset updates the password using `password_hash()`, clears the token, increments `auth_version` to invalidate existing sessions, and leaves the user signed out.
+- Reset links are delivered through Resend. The clinic must use a verified sender address and correctly configured environment variables.
+
+If email recovery is not configured or delivery fails, users should contact the clinic administrator. Never ask users to send passwords, and never store plaintext passwords.
