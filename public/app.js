@@ -727,7 +727,9 @@ function go(p, q = "") {
   window.scrollTo(0, 0);
 }
 function routeFromHash() {
-  const raw = decodeURIComponent((window.location.hash || '').replace(/^#/, ''));
+  const encoded = (window.location.hash || '').replace(/^#/, '');
+  let raw = encoded;
+  try { raw = decodeURIComponent(encoded); } catch (error) { /* Ignore malformed percent escapes and fall back below. */ }
   if (!raw) return null;
   if (state.account?.role === 'Pet Owner') return typeof ownerPageNames !== 'undefined' && ownerPageNames[raw] ? raw : 'owner-home';
   return NAV_LABEL[raw] ? raw : 'dashboard';
