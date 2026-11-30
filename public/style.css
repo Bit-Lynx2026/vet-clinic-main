@@ -3872,3 +3872,31 @@ html.theme-dark :is(.mbox, .modal-box, .dialog-box, .dialog-content, .modal-cont
 @media (prefers-reduced-motion: reduce) {
   .inline-loading-icon { animation-duration: 1.8s; }
 }
+
+
+/* Dark-mode form surfaces: cover legacy and newer form wrappers consistently. */
+.app.theme-dark :is(
+  form, .card, .sform, .form-card, .form-section, .form-panel,
+  .settings-display, .settings-mode-row, .settings-logout-card,
+  .form-wrapper, .form-container, .profile-form, .edit-form,
+  .modal-form, .modal-card, .form-box
+) {
+  background-color: #202c24;
+  color: #e4ebe6;
+  border-color: #3c4941;
+}
+.app.theme-dark :is(form, .card, .sform, .form-card, .form-section, .form-panel) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background-color: #17221b;
+  color: #e4ebe6;
+  border-color: #46564c;
+  color-scheme: dark;
+}
+.app.theme-dark :is(form, .card, .sform, .form-card, .form-section, .form-panel) :is(input, select, textarea)::placeholder {
+  color: #9aa99f;
+}
+html.theme-dark :is(.modal, .dialog, .modal-form, .modal-card, .form-box) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background-color: #17221b;
+  color: #e4ebe6;
+  border-color: #46564c;
+  color-scheme: dark;
+}
