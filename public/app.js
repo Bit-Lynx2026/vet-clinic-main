@@ -393,18 +393,19 @@ const PAGES = {
 };
 
 async function loadAppointmentsFromDatabase() {
-  const response = await fetch('api/appointments.php?action=list&page=1&limit=100', {credentials:'same-origin'});
-  const result = await response.json().catch(() => ({success:false,message:'Invalid server response.'}));
-  if (!response.ok || !result.success) throw new Error(result.message || 'Unable to load appointments.');
-  D.appointments = (result.appointments || []).map(a => ({
-    dbId: Number(a.id), petId: Number(a.pet_id), veterinarianId: Number(a.veterinarian_id || 0), pet: a.pet_name || 'Unknown pet',
-    date: String(a.appointment_date || '').slice(0,10), time: String(a.appointment_time || '').slice(0,5),
-    purpose: a.purpose || '', status: a.status || 'Pending', vet: a.veterinarian || 'Not assigned',
-    owner: a.owner_name || '—', ownerEmail: a.owner_email || '', address: a.address || '—', phone: a.owner_phone || '',
-    notes: a.notes || '', by: a.cancelled_by || ''
-  }));
-  state.apptDbLoaded = true; state.apptLoadError = '';
+  let page=1, all=[], pages=1;
+  do {
+    const response=await fetch('api/appointments.php?action=list&page='+page+'&limit=100',{credentials:'same-origin'});
+    const result=await response.json().catch(()=>({success:false,message:'Invalid server response.'}));
+    if(!response.ok||!result.success)throw new Error(result.message||'Unable to load appointments.');
+    all.push(...(result.appointments||[]));pages=result.pagination?.pages||1;page++;
+  } while(page<=pages);
+  D.appointments=all.map(a=>({dbId:Number(a.id),petId:Number(a.pet_id),veterinarianId:Number(a.veterinarian_id||0),pet:a.pet_name||'Unknown pet',
+    date:String(a.appointment_date||'').slice(0,10),time:String(a.appointment_time||'').slice(0,5),purpose:a.purpose||'',status:a.status||'Pending',
+    vet:a.veterinarian||'Not assigned',owner:a.owner_name||'—',ownerEmail:a.owner_email||'',address:a.address||'—',phone:a.owner_phone||'',notes:a.notes||'',by:a.cancelled_by||''}));
+  state.apptDbLoaded=true;state.apptLoadError='';
 }
+
 /* ===== Clinic records are stored in the database (api/records.php), never only in the browser ===== */
 const RECORD_PAGES = ["dashboard", "pets", "vaccinations", "adoption", "settings"];
 async function apiJson(url, body) {
@@ -1627,20 +1628,18 @@ function act(a, k, i) {
 
 /* ===== Pet Owner Portal: see owner.js (loaded before this file) ===== */
 async function loadUsersFromDatabase() {
-  if (state.account?.role !== 'Administrator') return;
+  if(state.account?.role!=='Administrator')return;
   try {
-    const response = await fetch('api/users.php', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
-    const result = await response.json().catch(() => ({ success: false, message: 'Invalid server response.' }));
-    if (!response.ok || !result.success) throw new Error(result.message || 'Could not load users.');
-    D.users = (result.users || []).map(u => ({
-      id: u.id, name: u.full_name || u.name || '', role: u.role || '',
-      username: u.username || '', email: u.email || '', status: u.status || 'Active'
-    }));
-    state.usersLoadError = '';
-  } catch (error) {
-    state.usersLoadError = error.message;
-    D.users = [];
-  }
+    let page=1,pages=1,users=[];
+    do {
+      const response=await fetch('api/users.php?page='+page+'&limit=100',{credentials:'same-origin',headers:{Accept:'application/json'}});
+      const result=await response.json().catch(()=>({success:false,message:'Invalid server response.'}));
+      if(!response.ok||!result.success)throw new Error(result.message||'Could not load users.');
+      users.push(...(result.users||[]));pages=result.pagination?.pages||1;page++;
+    } while(page<=pages);
+    D.users=users.map(u=>({id:u.id,name:u.full_name||u.name||'',role:u.role||'',username:u.username||'',email:u.email||'',status:u.status||'Active'}));
+    state.usersLoadError='';
+  } catch(error){state.usersLoadError=error.message;D.users=[];}
 }
 
 /* ===== Event delegation (one set of listeners for the whole app) ===== */
