@@ -374,6 +374,7 @@ try {
 
     owner_reply(400, ['success'=>false,'message'=>'Unknown owner action.']);
 } catch (Throwable $e) {
+    if (is_appointment_slot_conflict($e)) owner_reply(409, ['success'=>false,'message'=>'That appointment slot or pet/day booking was just reserved. Please choose another time.']);
     error_log('Owner API error: ' . $e->getMessage());
     owner_reply(500, ['success'=>false,'message'=>'Server error while processing your request. Check the database connection and that supabase/schema.sql was run.']);
 }
