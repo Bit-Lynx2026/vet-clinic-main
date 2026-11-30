@@ -3846,3 +3846,21 @@ html.theme-dark :is(.mbox, .modal-box, .dialog-box, .dialog-content, .modal-cont
 
 /* QA: ensure small staff metadata meets WCAG AA on light surfaces. */
 .hd-t small, .me-t small, .mu { color: #526174; }
+
+/* Shared inline loading indicator for dynamic owner/staff loading states. */
+.inline-loading-icon {
+  display: inline-block;
+  width: .82em;
+  height: .82em;
+  margin-inline-end: .48em;
+  vertical-align: -.08em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: inline-loading-spin .72s linear infinite;
+  opacity: .78;
+}
+@keyframes inline-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .inline-loading-icon { animation-duration: 1.8s; }
+}
