@@ -164,6 +164,7 @@ try {
 
     appt_reply(400, ['success'=>false,'message'=>'Unknown appointment action.']);
 } catch (Throwable $e) {
+    if (is_appointment_slot_conflict($e)) appt_reply(409, ['success'=>false,'message'=>'That appointment slot or pet/day booking was just reserved. Please choose another time.']);
     error_log('Appointments API error: ' . $e->getMessage());
     appt_reply(500, ['success'=>false,'message'=>'Unable to load or update appointments. Check the database connection and that supabase/schema.sql was run.']);
 }
