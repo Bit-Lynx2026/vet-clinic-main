@@ -5,7 +5,7 @@
     if (!root || root.nodeType !== 1) return;
     var elements = [];
     if (root.matches && root.matches('p,span,small,strong,em,b,button,label,div,h1,h2,h3,h4,h5,td,li')) elements.push(root);
-    if (root.querySelectorAll) elements = elements.concat(root.querySelectorAll('p,span,small,strong,em,b,button,label,div,h1,h2,h3,h4,h5,td,li'));
+    if (root.querySelectorAll) elements = elements.concat(Array.from(root.querySelectorAll('p,span,small,strong,em,b,button,label,div,h1,h2,h3,h4,h5,td,li')));
     elements.forEach(function (element) {
       if (element.dataset.loadingIconAdded === 'true') return;
       if (element.closest('#app-loading') || element.closest('[aria-hidden="true"]')) return;
