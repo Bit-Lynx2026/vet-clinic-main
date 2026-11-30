@@ -1,10 +1,9 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap");
 :root {
   --p: #0f766e;
   --p2: #10b981;
   --bg: #f8fafc;
   --bd: #e2e8f0;
-  --mu: #64748b;
+  --mu: #526174;
   --tx: #0f172a;
   --ok: #10b981;
   --wa: #965f00;
@@ -3844,3 +3843,6 @@ html.theme-dark :is(.mbox, .modal-box, .dialog-box, .dialog-content, .modal-cont
   .logout-confirm-dialog .acts { flex-direction: column-reverse; }
   .logout-confirm-dialog .acts .btn { width: 100%; }
 }
+
+/* QA: ensure small staff metadata meets WCAG AA on light surfaces. */
+.hd-t small, .me-t small, .mu { color: #526174; }
