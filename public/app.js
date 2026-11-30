@@ -303,6 +303,7 @@ function login() {
         return;
       }
       state.user = result.user.username; state.account = result.user;
+      restoreRouteFromHash();
       if (state.account.role === 'Pet Owner') await loadOwnerData();
       render();
     } catch (error) {
@@ -693,9 +694,12 @@ function render() {
     if (state.recordsError) { $('#content').innerHTML = `<div class="card"><h3>Unable to load records</h3><p class="err">${esc(state.recordsError)}</p><button class="btn" data-act="reload-records">Try again</button></div>`; if (typeof window.finishAppLoading === 'function') window.finishAppLoading(); return; }
   }
   PAGES[state.page]();
-  if (!['availability', 'profile'].includes(state.page) && typeof window.finishAppLoading === 'function') window.finishAppLoading();
+  // Async page renderers own their loading lifecycle. Do not hide the loader before
+  // Medical Reports has finished fetching and painting its content.
+  if (!['availability', 'profile', 'medical-reports'].includes(state.page) && typeof window.finishAppLoading === 'function') window.finishAppLoading();
 }
 function go(p, q = "") {
+  const previousPage = state.page;
   if (p !== state.page && typeof window.showAppLoading === 'function') {
     const role = state.account?.role === 'Pet Owner' ? 'pet owner' : state.account?.role === 'Administrator' ? 'administrator' : 'clinic';
     const pageTitle = (typeof ownerPageNames !== 'undefined' && ownerPageNames[p]) || NAV_LABEL[p] || 'page';
@@ -715,10 +719,33 @@ function go(p, q = "") {
     sel: TODAY_ISO,
     cal: { y: TODAY.getFullYear(), m: TODAY.getMonth() },
   });
+  if (p !== previousPage && window.history && typeof window.history.pushState === 'function') {
+    window.history.pushState({ appPage: p, q }, '', '#' + encodeURIComponent(p));
+  }
   $(".app")?.classList.remove("open");
   render();
   window.scrollTo(0, 0);
 }
+function routeFromHash() {
+  const encoded = (window.location.hash || '').replace(/^#/, '');
+  let raw = encoded;
+  try { raw = decodeURIComponent(encoded); } catch (error) { /* Ignore malformed percent escapes and fall back below. */ }
+  if (!raw) return null;
+  if (state.account?.role === 'Pet Owner') return typeof ownerPageNames !== 'undefined' && ownerPageNames[raw] ? raw : 'owner-home';
+  return NAV_LABEL[raw] ? raw : 'dashboard';
+}
+function restoreRouteFromHash() {
+  const route = routeFromHash();
+  if (route) state.page = route;
+}
+window.addEventListener('popstate', () => {
+  if (!state.account) return;
+  restoreRouteFromHash();
+  state.q = '';
+  render();
+  window.scrollTo(0, 0);
+});
+
 function refresh() {
   const a = document.activeElement,
     id = a && a.id,
@@ -1234,7 +1261,7 @@ const FORM = {
     F("address", "Owner Address", { full: 1, ph: "Barangay, Olongapo City" }),
     F("age", "Age", { ph: "e.g. 3 yrs" }),
     F("gender", "Gender", { sel: ["Male", "Female", "Unknown"] }),
-    F("notes", "Notes", { full: 1, opt: 1, ph: "Allergies, conditions, temperament (optional)" }),
+    F("notes", "Notes", { full: 1, opt: 1, max: 2000, ph: "Allergies, conditions, temperament (optional)" }),
   ],
   appointments: () => [
     F("petId", "Pet", { sel: petOpts() }),
@@ -1387,7 +1414,7 @@ const fieldHtml = (f, v) =>
   `<label class="${f.full ? "full" : ""}">${f.l}${
     f.sel
       ? `<select name="${f.k}" ${f.opt ? "" : "required"}>${f.sel.map((o) => { const [val, lab] = optPair(o); return `<option value="${esc(val)}" ${String(val) === String(v ?? "") ? "selected" : ""}>${esc(lab)}</option>`; }).join("")}</select>`
-      : `<input name="${f.k}" type="${f.type || "text"}" value="${f.type === "password" ? "" : esc(v)}" placeholder="${esc(f.ph || "")}" ${f.type === "password" ? 'autocomplete="new-password" maxlength="72"' : ""} ${f.opt ? "" : "required"}>`
+      : `<input name="${f.k}" type="${f.type || "text"}" value="${f.type === "password" ? "" : esc(v)}" placeholder="${esc(f.ph || "")}" ${f.max ? `maxlength="${f.max}"` : ""} ${f.type === "password" ? 'autocomplete="new-password" maxlength="72"' : ""} ${f.opt ? "" : "required"}>`
   }</label>`;
 
 async function saveRecord(k, v, old, submittedFormData = null) {
@@ -1651,6 +1678,7 @@ app.addEventListener("keydown", (e) => {
     const r = await authRequest('me');
     state.user = r.user.username;
     state.account = r.user;
+    restoreRouteFromHash();
     const loadingMessage = document.getElementById('app-loading-message');
     if (loadingMessage) {
       const workspace = state.account.role === 'Administrator' ? 'administrator' : state.account.role === 'Veterinarian' ? 'veterinarian' : state.account.role === 'Pet Owner' ? 'pet owner' : 'clinic';

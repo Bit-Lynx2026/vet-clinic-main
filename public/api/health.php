@@ -1,10 +1,27 @@
 <?php
 declare(strict_types=1);
-/** Open https://YOUR-SITE/api/health.php after deploying: every value should be true. Reveals no secrets. */
+/** Fast liveness at /api/health.php; use ?deep=1 for full schema/storage diagnostics. Reveals no secrets. */
 header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
 set_exception_handler(static function (Throwable $e): void { error_log($e->getMessage()); http_response_code(500); echo json_encode(['ok' => false, 'error' => getenv('APP_DEBUG') ? $e->getMessage() : 'Server error. Set APP_DEBUG=1 in Vercel to see details.']); });
 require_once dirname(__DIR__) . '/config.php';   // answers with an error message itself if the database cannot be reached
 require_once __DIR__ . '/helpers.php';
+
+// Fast liveness/readiness response for external monitors. The config bootstrap
+// has already established the database connection. Use ?deep=1 for the complete
+// schema, workflow-index, and Storage diagnostics below.
+if (($_GET['deep'] ?? '') !== '1') {
+    $storageConfigured = (bool)(getenv('SUPABASE_URL') && getenv('SUPABASE_SERVICE_KEY'));
+    $out = [
+        'ok' => $storageConfigured,
+        'database' => true,
+        'storage_configured' => $storageConfigured,
+        'deep_check' => '/api/health.php?deep=1',
+        'timezone' => date_default_timezone_get()
+    ];
+    http_response_code($out['ok'] ? 200 : 503);
+    echo json_encode($out);
+    exit;
+}
 $requiredTables = [
     'users', 'pets', 'appointments', 'vaccinations', 'adoption_records',
     'adoption_applications', 'clinic_settings', 'notifications',
