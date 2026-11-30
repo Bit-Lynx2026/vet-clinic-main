@@ -85,15 +85,31 @@ const ovIsActive = a => ['Pending', 'Confirmed', 'In Progress'].includes(a.statu
 
 /* ---------- Modal ---------- */
 function ovModal(html, wide = false) {
+  const previousFocus = document.activeElement;
   const m = document.createElement('div');
   m.className = 'ov-modal';
   m.innerHTML = `<div class="ov-mbox ${wide ? 'wide' : ''}" role="dialog" aria-modal="true">${html}</div>`;
   document.body.append(m);
   document.body.classList.add('ov-lock');
-  const close = () => { m.remove(); if (!$('.ov-modal')) document.body.classList.remove('ov-lock'); };
+  const close = () => {
+    if (!m.isConnected) return;
+    m.remove();
+    if (!$('.ov-modal')) document.body.classList.remove('ov-lock');
+    if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') previousFocus.focus();
+  };
   m.close = close;
   m.addEventListener('mousedown', e => { if (e.target === m) m._down = true; });
   m.addEventListener('click', e => { if ((e.target === m && m._down) || e.target.closest('[data-close]')) close(); m._down = false; });
+  const focusTarget = m.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex="0"]');
+  if (focusTarget) focusTarget.focus();
+  const onKeydown = e => {
+    if (e.key === 'Escape' && m.isConnected) { e.preventDefault(); close(); }
+  };
+  document.addEventListener('keydown', onKeydown);
+  const observer = new MutationObserver(() => {
+    if (!m.isConnected) { document.removeEventListener('keydown', onKeydown); observer.disconnect(); }
+  });
+  observer.observe(document.body, { childList: true });
   return m;
 }
 
@@ -131,7 +147,7 @@ function renderOwnerDashboard() {
             <button class="ov-bell" data-oact="bell" aria-label="Notifications" aria-haspopup="true">🔔<span class="ov-count" id="ov-bellcount" ${ownerData.unread ? '' : 'hidden'}>${ownerData.unread > 9 ? '9+' : ownerData.unread}</span></button>
             <div class="ov-bellpanel" id="ov-bellpanel" hidden></div>
           </div>
-          <button class="ov-top-avatar" data-go="owner-profile" aria-label="Personal information">${esc(ovInitials(displayName))}</button>
+          <button class="ov-top-avatar" data-go="owner-profile" aria-label="Personal information ${esc(ovInitials(displayName))}">${esc(ovInitials(displayName))}</button>
         </div>
       </header>
       <div class="ov-content">${ownerLoadError ? `<div class="ov-alert">${esc(ownerLoadError)} <button type="button" data-act="owner-retry">Try again</button></div>` : ''}${builders[page]()}</div>
