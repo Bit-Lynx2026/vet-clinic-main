@@ -1432,3 +1432,9 @@ html.theme-dark .ov-bellpanel { background: #29342e; color: #dce5df; border-colo
 .ov-empty, .ov-pet-b > p, .ov-pet-notes, .ov-pet-card small { color: #475569; }
 .ov-avatar, .ov-top-avatar { color: #145c48; }
 .ov-empty p { color: #475569; }
+
+/* QA follow-up: close the remaining WCAG AA contrast gaps on owner dashboard labels. */
+html:not(.theme-dark) .ov-app .ov-home-empty p,
+html:not(.theme-dark) .ov-app button small,
+html:not(.theme-dark) .ov-app footer,
+html:not(.theme-dark) .ov-app footer small { color: #475569; }
