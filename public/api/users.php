@@ -23,8 +23,11 @@ try {
 
     /* ---------- List (unchanged behaviour) ---------- */
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-        $stmt = $pdo->query('SELECT id, full_name, username, email, role, status, created_at FROM users ORDER BY created_at DESC, id DESC');
-        respond(200, ['success'=>true, 'users'=>$stmt->fetchAll()]);
+        $page=max(1,(int)($_GET['page']??1));$limit=min(100,max(1,(int)($_GET['limit']??25)));$offset=($page-1)*$limit;
+        $total=(int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
+        $stmt=$pdo->prepare('SELECT id,full_name,username,email,role,status,created_at FROM users ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?');
+        $stmt->bindValue(1,$limit,PDO::PARAM_INT);$stmt->bindValue(2,$offset,PDO::PARAM_INT);$stmt->execute();
+        respond(200,['success'=>true,'users'=>$stmt->fetchAll(),'pagination'=>api_pagination_meta($total,['page'=>$page,'limit'=>$limit])]);
     }
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') respond(405, ['success'=>false, 'message'=>'Method not allowed.']);
 
