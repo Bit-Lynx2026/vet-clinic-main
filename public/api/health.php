@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-/** Open https://YOUR-SITE/api/health.php after deploying: every value should be true. Reveals no secrets. */
+/** Fast liveness at /api/health.php; use ?deep=1 for full schema/storage diagnostics. Reveals no secrets. */
 header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
 set_exception_handler(static function (Throwable $e): void { error_log($e->getMessage()); http_response_code(500); echo json_encode(['ok' => false, 'error' => getenv('APP_DEBUG') ? $e->getMessage() : 'Server error. Set APP_DEBUG=1 in Vercel to see details.']); });
 require_once dirname(__DIR__) . '/config.php';   // answers with an error message itself if the database cannot be reached
