@@ -19,7 +19,6 @@ $action = (string)($_GET['action'] ?? 'data');
 
 try {
     $uid = (int)$account['id'];
-    retry_photo_cleanup($pdo, 10);
     $email = (string)($account['email'] ?? '');
     $unread = static function () use ($pdo, $uid): int {
         $c = $pdo->prepare('SELECT COUNT(*) FROM notifications WHERE user_id=? AND is_read=0'); $c->execute([$uid]); return (int)$c->fetchColumn();
