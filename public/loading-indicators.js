@@ -9,7 +9,7 @@
     elements.forEach(function (element) {
       if (element.dataset.loadingIconAdded === 'true') return;
       if (element.closest('#app-loading') || element.closest('[aria-hidden="true"]')) return;
-      if (element.closest('select,option,script,style,textarea') || element.children.length) return;
+      if (element.closest('select,option,script,style,textarea')) return;
       var textNode = Array.prototype.find.call(element.childNodes, function (node) {
         return node.nodeType === 3 && loadingPrefix.test(node.nodeValue.trim());
       });
