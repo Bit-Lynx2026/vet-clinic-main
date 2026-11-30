@@ -41,9 +41,17 @@ Do not commit a real `.env` file (`.gitignore` already blocks it).
 | `SUPABASE_SERVICE_KEY` | the service_role key |
 | `SUPABASE_BUCKET` | `pet-photos` |
 
-Add `DB_PASSWORD` and `SUPABASE_SERVICE_KEY` to both Preview and Production. This testing project currently uses the same Supabase project and its `postgres` database for both environments. The Vercel environment-variable audit confirmed that `DB_NAME=postgres` is configured for Preview and Production. If Preview must be isolated, create a separate Supabase project and set Preview-specific `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `SUPABASE_URL`, and `SUPABASE_SERVICE_KEY` values. Do not point Preview at a database containing production records when running destructive tests. Vercel currently reports Authentication/SSO protection for non-custom domains on this testing project; its `*.vercel.app` URLs should not be used as the public Pet Owner URL while that protection is enabled. Attach a public custom domain or change the protection scope to preview-only before public launch, while keeping Preview protected. Password recovery is administrator-assisted; no email provider or custom domain is required. Keep Preview protected and do not use protected preview URLs as public Pet Owner URLs.
+Add `DB_PASSWORD` and `SUPABASE_SERVICE_KEY` to both Preview and Production. **Environment isolation (required before QA):**
+- Create a *separate* Supabase staging project. Run the full `supabase/schema.sql` and every migration in `supabase/migrations/` there; create its own `pet-photos` bucket and staging-only users/data.
+- Vercel > Project > Settings > Environment Variables: set the following variables for **Preview only**, using staging values (never copy Production values): `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET`. Keep Production variables connected only to the production Supabase project. Remove Preview scope from production secrets; redeploy Preview after saving.
+- Verify the Preview deployment's `/api/health.php` and confirm its Supabase project ref and test-only records before running destructive tests.
 
-## 4. Check it works
+**Public Production access / protected Preview:**
+- Vercel > Project > Settings > Deployment Protection. Keep Preview deployments protected by SSO.
+- For Production, either add a custom domain under Settings > Domains, configure its DNS and verify it, then confirm the custom domain is not covered by deployment protection; or set Deployment Protection to apply to Preview only / exclude Production. Do not disable protection for Preview.
+- Test Production sign-in in a private browser using the public domain, and test that a Preview URL still requires SSO. Do not change live secrets as part of code deployment.
+
+## 4. Photo cleanup worker\n1. Set a long random `CRON_SECRET` in Vercel for Production and Preview (staging secret separately). Never commit it.\n2. Vercel Cron invokes `/api/cron/cleanup_photos.php` every 15 minutes with its scheduled authorization header. Confirm the platform sends `Authorization: Bearer <CRON_SECRET>`; if the configured Cron integration uses its own `CRON_SECRET` convention, align the project variable with that secret.\n3. Queue retries use exponential delays (5 minutes doubling, capped at 24 hours), 8 attempts, then `dead_letter`. Inspect dead-letter rows manually and correct the storage/config issue before resetting status/attempts.\n4. Apply `supabase/migrations/20261130_appointment_capacity_and_cleanup.sql` after checking the migration's duplicate-data preflight. It creates unique active slot and pet/day indexes; existing duplicates intentionally stop the migration.\n\n## 5. Automated staging tests\nInstall Node.js, then run `npm install` and `npx playwright install chromium`. Set `BASE_URL`, `E2E_STAFF_USERNAME`, `E2E_STAFF_PASSWORD`, `E2E_OWNER_USERNAME`, `E2E_OWNER_PASSWORD`, `E2E_STAGING_CONFIRM=I_CONFIRM_STAGING`, and staging-only `E2E_OWNER_PET_ID`, `E2E_OTHER_OWNER_PET_ID`, `E2E_BOOKING_DATE`, `E2E_BOOKING_TIME`; run `npm run test:e2e`. The suite refuses the production Vercel hostname and requires explicit staging confirmation. Run only against a disposable staging database.\n\n## 6. Check it works
 Open `https://YOUR-SITE.vercel.app/api/health.php`. You should see `"ok":true` with every item `true`.
 If something is `false`:
 
@@ -57,7 +65,7 @@ If something is `false`:
 
 After changing environment variables, **redeploy**.
 
-## 5. First accounts
+## 7. First accounts
 1. Open the site and **sign up**. Sign-up always creates a Pet Owner account.
 2. Make yourself the administrator: Supabase > **SQL Editor**:
    ```sql

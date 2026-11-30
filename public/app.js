@@ -393,18 +393,19 @@ const PAGES = {
 };
 
 async function loadAppointmentsFromDatabase() {
-  const response = await fetch('api/appointments.php?action=list', {credentials:'same-origin'});
-  const result = await response.json().catch(() => ({success:false,message:'Invalid server response.'}));
-  if (!response.ok || !result.success) throw new Error(result.message || 'Unable to load appointments.');
-  D.appointments = (result.appointments || []).map(a => ({
-    dbId: Number(a.id), petId: Number(a.pet_id), veterinarianId: Number(a.veterinarian_id || 0), pet: a.pet_name || 'Unknown pet',
-    date: String(a.appointment_date || '').slice(0,10), time: String(a.appointment_time || '').slice(0,5),
-    purpose: a.purpose || '', status: a.status || 'Pending', vet: a.veterinarian || 'Not assigned',
-    owner: a.owner_name || '—', ownerEmail: a.owner_email || '', address: a.address || '—', phone: a.owner_phone || '',
-    notes: a.notes || '', by: a.cancelled_by || ''
-  }));
-  state.apptDbLoaded = true; state.apptLoadError = '';
+  let page=1, all=[], pages=1;
+  do {
+    const response=await fetch('api/appointments.php?action=list&page='+page+'&limit=100',{credentials:'same-origin'});
+    const result=await response.json().catch(()=>({success:false,message:'Invalid server response.'}));
+    if(!response.ok||!result.success)throw new Error(result.message||'Unable to load appointments.');
+    all.push(...(result.appointments||[]));pages=result.pagination?.pages||1;page++;
+  } while(page<=pages);
+  D.appointments=all.map(a=>({dbId:Number(a.id),petId:Number(a.pet_id),veterinarianId:Number(a.veterinarian_id||0),pet:a.pet_name||'Unknown pet',
+    date:String(a.appointment_date||'').slice(0,10),time:String(a.appointment_time||'').slice(0,5),purpose:a.purpose||'',status:a.status||'Pending',
+    vet:a.veterinarian||'Not assigned',owner:a.owner_name||'—',ownerEmail:a.owner_email||'',address:a.address||'—',phone:a.owner_phone||'',notes:a.notes||'',by:a.cancelled_by||''}));
+  state.apptDbLoaded=true;state.apptLoadError='';
 }
+
 /* ===== Clinic records are stored in the database (api/records.php), never only in the browser ===== */
 const RECORD_PAGES = ["dashboard", "pets", "vaccinations", "adoption", "settings"];
 async function apiJson(url, body) {
@@ -413,11 +414,19 @@ async function apiJson(url, body) {
   if (!response.ok || !result.success) throw new Error(result.message || "Request failed.");
   return result;
 }
+async function apiJsonAllPages(url) {
+  const parsed=new URL(url,location.href); parsed.searchParams.set('page','1'); parsed.searchParams.set('limit','100');
+  const first=await apiJson(parsed.toString()); const key=Object.keys(first).find(k=>Array.isArray(first[k]));
+  if(!key||!first.pagination||first.pagination.pages<=1)return first;
+  const rows=[...first[key]];
+  for(let page=2;page<=first.pagination.pages;page++){parsed.searchParams.set('page',String(page));const next=await apiJson(parsed.toString());rows.push(...(next[key]||[]));}
+  return {...first,[key]:rows,pagination:{...first.pagination,loaded:rows.length}};
+}
 const recordRequest = (resource, action, body) => apiJson(`api/records.php?resource=${resource}&action=${action}`, body);
 async function loadRecordsFromDatabase() {
   try {
     const [pets, vax, adopt, meta, settings, adoptionApps] = await Promise.all([
-      apiJson("api/records.php?resource=pets"), apiJson("api/records.php?resource=vaccinations"), apiJson("api/records.php?resource=adoption"),
+      apiJsonAllPages("api/records.php?resource=pets"), apiJsonAllPages("api/records.php?resource=vaccinations"), apiJsonAllPages("api/records.php?resource=adoption"),
       apiJson("api/records.php?resource=meta"), apiJson("api/records.php?resource=settings"), apiJson("api/adoption_applications.php?action=list").catch(error => ({applications:[], error:error.message})),
     ]);
     D.pets = (pets.pets || []).map((p) => ({ id: Number(p.id), name: p.name || "", species: p.species || "", breed: p.breed || "", owner: p.owner_name || "", ownerEmail: p.owner_email || "", phone: p.owner_phone || "", address: p.address || "", age: p.age || "", gender: p.gender || "Unknown", notes: p.notes || "", photo: p.photo_path || "", added: String(p.created_at || "").slice(0, 10) }));
@@ -1619,20 +1628,18 @@ function act(a, k, i) {
 
 /* ===== Pet Owner Portal: see owner.js (loaded before this file) ===== */
 async function loadUsersFromDatabase() {
-  if (state.account?.role !== 'Administrator') return;
+  if(state.account?.role!=='Administrator')return;
   try {
-    const response = await fetch('api/users.php', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
-    const result = await response.json().catch(() => ({ success: false, message: 'Invalid server response.' }));
-    if (!response.ok || !result.success) throw new Error(result.message || 'Could not load users.');
-    D.users = (result.users || []).map(u => ({
-      id: u.id, name: u.full_name || u.name || '', role: u.role || '',
-      username: u.username || '', email: u.email || '', status: u.status || 'Active'
-    }));
-    state.usersLoadError = '';
-  } catch (error) {
-    state.usersLoadError = error.message;
-    D.users = [];
-  }
+    let page=1,pages=1,users=[];
+    do {
+      const response=await fetch('api/users.php?page='+page+'&limit=100',{credentials:'same-origin',headers:{Accept:'application/json'}});
+      const result=await response.json().catch(()=>({success:false,message:'Invalid server response.'}));
+      if(!response.ok||!result.success)throw new Error(result.message||'Could not load users.');
+      users.push(...(result.users||[]));pages=result.pagination?.pages||1;page++;
+    } while(page<=pages);
+    D.users=users.map(u=>({id:u.id,name:u.full_name||u.name||'',role:u.role||'',username:u.username||'',email:u.email||'',status:u.status||'Active'}));
+    state.usersLoadError='';
+  } catch(error){state.usersLoadError=error.message;D.users=[];}
 }
 
 /* ===== Event delegation (one set of listeners for the whole app) ===== */

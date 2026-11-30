@@ -332,12 +332,32 @@ function delete_pet_photo(?string $path, ?PDO $pdo = null): bool {
 }
 
 /** Retry a bounded number of previously failed picture deletions. */
-function retry_photo_cleanup(PDO $pdo, int $limit = 10): void {
+/** Normalize safe pagination query parameters for staff list endpoints. */
+function api_pagination(): array {
+    $page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]) ?: 1;
+    $limit = filter_var($_GET['limit'] ?? 25, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]) ?: 25;
+    $limit = min(100, $limit);
+    return ['page'=>$page,'limit'=>$limit,'offset'=>($page-1)*$limit];
+}
+function api_pagination_meta(int $total, array $page): array {
+    return ['page'=>$page['page'],'limit'=>$page['limit'],'total'=>$total,'pages'=>(int)ceil($total/max(1,$page['limit']))];
+}
+/** SQLSTATE 23505 from the appointment integrity indexes should become a conflict, not a server error. */
+function is_appointment_slot_conflict(Throwable $e): bool {
+    if (!$e instanceof PDOException) return false;
+    $state = (string)($e->errorInfo[0] ?? $e->getCode());
+    $detail = (string)($e->errorInfo[2] ?? $e->getMessage());
+    return $state === '23505' && (str_contains($detail, 'appointments_active_slot_unique') || str_contains($detail, 'appointments_active_pet_day_unique'));
+}
+
+function retry_photo_cleanup(PDO $pdo, int $limit = 10): array {
     try {
-        $s = $pdo->prepare("SELECT id, object_path FROM photo_cleanup_queue WHERE updated_at <= now() - interval '5 minutes' ORDER BY created_at ASC LIMIT ?");
+        $s = $pdo->prepare("SELECT id, object_path, attempts FROM photo_cleanup_queue WHERE status='pending' AND attempts < 8 AND updated_at <= now() - (LEAST(1440, 5 * power(2, attempts)) * interval '1 minute') ORDER BY created_at ASC LIMIT ?");
         $s->bindValue(1, max(1, min(50, $limit)), PDO::PARAM_INT);
         $s->execute();
+        $processed = 0; $failed = 0; $dead = 0;
         foreach ($s->fetchAll() as $item) {
+            $processed++;
             $path = (string)$item['object_path'];
             $prefix = storage_public_prefix();
             if (strncmp($path, $prefix, strlen($prefix)) !== 0) {
@@ -358,13 +378,18 @@ function retry_photo_cleanup(PDO $pdo, int $limit = 10): void {
             if (in_array($code, [200, 204, 404], true)) {
                 $pdo->prepare('DELETE FROM photo_cleanup_queue WHERE id=?')->execute([(int)$item['id']]);
             } else {
-                $pdo->prepare('UPDATE photo_cleanup_queue SET attempts=attempts+1, last_error=?, updated_at=now() WHERE id=?')
-                    ->execute([substr("HTTP $code: $err $resp", 0, 1000), (int)$item['id']]);
+                $attempts = (int)$item['attempts'] + 1;
+                $status = $attempts >= 8 ? 'dead_letter' : 'pending';
+                if ($status === 'dead_letter') $dead++;
+                $failed++;
+                $pdo->prepare('UPDATE photo_cleanup_queue SET attempts=?, status=?, last_error=?, updated_at=now() WHERE id=?')
+                    ->execute([$attempts, $status, substr("HTTP $code: $err $resp", 0, 1000), (int)$item['id']]);
             }
         }
+        return ['processed'=>$processed,'failed'=>$failed,'dead_lettered'=>$dead];
     } catch (Throwable $e) {
-        // The queue is introduced by a migration; do not break normal portal requests if it is not installed yet.
-        error_log('Photo cleanup retry skipped: ' . $e->getMessage());
+        error_log('Photo cleanup retry failed: ' . $e->getMessage());
+        return ['processed'=>0,'failed'=>0,'dead_lettered'=>0,'error'=>'cleanup_failed'];
     }
 }
 

@@ -17,23 +17,24 @@ try {
 
     /* ---------- List every appointment (unchanged behaviour) ---------- */
     if ($action === 'list') {
-        $sql = "SELECT a.id,a.pet_id,a.veterinarian_id,a.appointment_date,a.appointment_time,a.purpose,a.status,a.cancelled_by,a.notes,p.name pet_name,p.owner_name,p.owner_email,p.owner_phone,p.address,u.full_name AS stored_vet
-                FROM appointments a
-                JOIN pets p ON p.id=a.pet_id
-                LEFT JOIN users u ON u.id=a.veterinarian_id";
-        if (($account['role'] ?? '') === 'Veterinarian') {
-            $q = $pdo->prepare($sql . " WHERE a.veterinarian_id=? ORDER BY a.appointment_date DESC,a.appointment_time DESC");
-            $q->execute([(int)$account['id']]);
-        } else {
-            $q = $pdo->query($sql . " ORDER BY a.appointment_date DESC,a.appointment_time DESC");
-        }
-        $doctor = current_doctor($pdo);
-        $rows = array_map(static function ($r) use ($doctor) {
-            $r['veterinarian'] = doctor_display($doctor, $r['status'] === 'Completed', $r['stored_vet']);
-            unset($r['stored_vet']);
-            return $r;
-        }, $q->fetchAll());
-        appt_reply(200, ['success'=>true,'appointments'=>$rows]);
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $limit = min(100, max(1, (int)($_GET['limit'] ?? 25)));
+        $offset = ($page - 1) * $limit;
+        $sortMap = ['date'=>'a.appointment_date','time'=>'a.appointment_time','status'=>'a.status','pet'=>'p.name'];
+        $sort = $sortMap[(string)($_GET['sort'] ?? 'date')] ?? $sortMap['date'];
+        $direction = strtolower((string)($_GET['direction'] ?? 'desc')) === 'asc' ? 'ASC' : 'DESC';
+        $where = []; $params = [];
+        if ($role === 'Veterinarian') { $where[]='a.veterinarian_id=?'; $params[]=$uid; }
+        if (isset($_GET['status']) && in_array((string)$_GET['status'], ['Pending','Confirmed','In Progress','Completed','Cancelled'], true)) { $where[]='a.status=?'; $params[]=(string)$_GET['status']; }
+        if (isset($_GET['date']) && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', (string)$_GET['date'])) { $where[]='a.appointment_date=?'; $params[]=(string)$_GET['date']; }
+        $filter = $where ? ' WHERE '.implode(' AND ',$where) : '';
+        $count = $pdo->prepare("SELECT COUNT(*) FROM appointments a JOIN pets p ON p.id=a.pet_id".$filter);
+        $count->execute($params); $total=(int)$count->fetchColumn();
+        $sql = "SELECT a.id,a.pet_id,a.veterinarian_id,a.appointment_date,a.appointment_time,a.purpose,a.status,a.cancelled_by,a.notes,p.name pet_name,p.owner_name,p.owner_email,p.owner_phone,p.address,u.full_name AS stored_vet FROM appointments a JOIN pets p ON p.id=a.pet_id LEFT JOIN users u ON u.id=a.veterinarian_id".$filter." ORDER BY $sort $direction, a.id DESC LIMIT ? OFFSET ?";
+        $q=$pdo->prepare($sql); $q->execute([...$params,$limit,$offset]);
+        $doctor=current_doctor($pdo);
+        $rows=array_map(static function($r) use($doctor){$r['veterinarian']=doctor_display($doctor,$r['status']==='Completed',$r['stored_vet']);unset($r['stored_vet']);return $r;},$q->fetchAll());
+        appt_reply(200,['success'=>true,'appointments'=>$rows,'pagination'=>api_pagination_meta($total,['page'=>$page,'limit'=>$limit])]);
     }
 
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') appt_reply(405, ['success'=>false,'message'=>'Use POST for this action.']);
@@ -164,6 +165,7 @@ try {
 
     appt_reply(400, ['success'=>false,'message'=>'Unknown appointment action.']);
 } catch (Throwable $e) {
+    if (is_appointment_slot_conflict($e)) appt_reply(409, ['success'=>false,'message'=>'That appointment slot or pet/day booking was just reserved. Please choose another time.']);
     error_log('Appointments API error: ' . $e->getMessage());
     appt_reply(500, ['success'=>false,'message'=>'Unable to load or update appointments. Check the database connection and that supabase/schema.sql was run.']);
 }

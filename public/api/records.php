@@ -35,19 +35,28 @@ try {
         if ($resource === 'meta') {
             rec_reply(200, ['success'=>true, 'doctor'=>current_doctor($pdo), 'slots'=>clinic_slots()]);
         }
+        $page=max(1,(int)($_GET['page']??1)); $limit=min(100,max(1,(int)($_GET['limit']??25))); $offset=($page-1)*$limit;
+        $sortKey=(string)($_GET['sort']??'date');
         if ($resource === 'pets') {
-            $q = $pdo->query('SELECT id,name,species,breed,owner_name,owner_email,owner_phone,address,age,gender,notes,photo_path,created_at FROM pets ORDER BY created_at DESC, id DESC');
-            rec_reply(200, ['success'=>true, 'pets'=>$q->fetchAll()]);
+            $sort=['date'=>'created_at','name'=>'name','species'=>'species'][$sortKey]??'created_at';
+            $total=(int)$pdo->query('SELECT COUNT(*) FROM pets')->fetchColumn();
+            $q=$pdo->prepare("SELECT id,name,species,breed,owner_name,owner_email,owner_phone,address,age,gender,notes,photo_path,created_at FROM pets ORDER BY $sort DESC, id DESC LIMIT ? OFFSET ?");
+            $q->bindValue(1,$limit,PDO::PARAM_INT);$q->bindValue(2,$offset,PDO::PARAM_INT);$q->execute();
+            rec_reply(200,['success'=>true,'pets'=>$q->fetchAll(),'pagination'=>api_pagination_meta($total,['page'=>$page,'limit'=>$limit])]);
         }
         if ($resource === 'vaccinations') {
-            $q = $pdo->query("SELECT v.id,v.pet_id,p.name AS pet_name,v.vaccine,v.date_given,v.next_due,v.veterinarian_id,u.full_name AS stored_vet,v.notes FROM vaccinations v JOIN pets p ON p.id=v.pet_id LEFT JOIN users u ON u.id=v.veterinarian_id ORDER BY v.date_given DESC, v.id DESC");
-            $doctor = current_doctor($pdo);
-            $rows = array_map(static function ($r) use ($doctor) { $r['vet_name'] = doctor_display($doctor, true, $r['stored_vet'], ''); unset($r['stored_vet']); return $r; }, $q->fetchAll());
-            rec_reply(200, ['success'=>true, 'vaccinations'=>$rows]);
+            $total=(int)$pdo->query('SELECT COUNT(*) FROM vaccinations')->fetchColumn();
+            $q=$pdo->prepare("SELECT v.id,v.pet_id,p.name AS pet_name,v.vaccine,v.date_given,v.next_due,v.veterinarian_id,u.full_name AS stored_vet,v.notes FROM vaccinations v JOIN pets p ON p.id=v.pet_id LEFT JOIN users u ON u.id=v.veterinarian_id ORDER BY v.date_given DESC,v.id DESC LIMIT ? OFFSET ?");
+            $q->bindValue(1,$limit,PDO::PARAM_INT);$q->bindValue(2,$offset,PDO::PARAM_INT);$q->execute();
+            $doctor=current_doctor($pdo);
+            $rows=array_map(static function($r)use($doctor){$r['vet_name']=doctor_display($doctor,true,$r['stored_vet'],'');unset($r['stored_vet']);return $r;},$q->fetchAll());
+            rec_reply(200,['success'=>true,'vaccinations'=>$rows,'pagination'=>api_pagination_meta($total,['page'=>$page,'limit'=>$limit])]);
         }
         if ($resource === 'adoption') {
-            $q = $pdo->query('SELECT id,pet_name,species,breed,age,gender,health_status,status,reason,adopter_name,adopted_at,photo_path FROM adoption_records ORDER BY created_at DESC, id DESC');
-            rec_reply(200, ['success'=>true, 'adoption'=>$q->fetchAll()]);
+            $total=(int)$pdo->query('SELECT COUNT(*) FROM adoption_records')->fetchColumn();
+            $q=$pdo->prepare('SELECT id,pet_name,species,breed,age,gender,health_status,status,reason,adopter_name,adopted_at,photo_path FROM adoption_records ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?');
+            $q->bindValue(1,$limit,PDO::PARAM_INT);$q->bindValue(2,$offset,PDO::PARAM_INT);$q->execute();
+            rec_reply(200,['success'=>true,'adoption'=>$q->fetchAll(),'pagination'=>api_pagination_meta($total,['page'=>$page,'limit'=>$limit])]);
         }
         if ($resource === 'settings') {
             $q = $pdo->query('SELECT clinic_name AS name, email, phone, address FROM clinic_settings WHERE id = 1');
