@@ -63,6 +63,9 @@ CREATE TABLE IF NOT EXISTS appointments (
 CREATE INDEX IF NOT EXISTS idx_appt_slot ON appointments (appointment_date, appointment_time, status);
 CREATE INDEX IF NOT EXISTS idx_appointments_vet_schedule ON appointments (veterinarian_id, appointment_date DESC, appointment_time DESC);
 CREATE INDEX IF NOT EXISTS idx_appt_pet  ON appointments (pet_id);
+-- Enforce active appointment capacity independently of PHP advisory locks.
+CREATE UNIQUE INDEX IF NOT EXISTS appointments_active_slot_unique ON appointments (appointment_date, appointment_time) WHERE status <> 'Cancelled';
+CREATE UNIQUE INDEX IF NOT EXISTS appointments_active_pet_day_unique ON appointments (pet_id, appointment_date) WHERE status IN ('Pending','Confirmed','In Progress');
 
 
 
