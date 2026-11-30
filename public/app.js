@@ -266,7 +266,7 @@ function login() {
   const resetMatch = location.hash.match(/^#reset=([a-f0-9]{64})$/i);
   if (resetMatch) {
     const resetToken = resetMatch[1].toLowerCase();
-    app.innerHTML = \`<section class="rp" style="min-height:100vh"><form id="reset-password-form"><h1>Reset Password</h1><p class="sub">Choose a new password. Reset links expire after 30 minutes.</p><label>New password<span class="field"><input name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required placeholder="At least 8 characters"></span></label><label>Confirm password<span class="field"><input name="confirm" type="password" minlength="8" maxlength="72" autocomplete="new-password" required placeholder="Enter it again"></span></label><div class="err" id="reset-error" role="alert"></div><button class="signin" type="submit">Save new password</button></form></section>\`;
+    app.innerHTML = `<section class="rp" style="min-height:100vh"><form id="reset-password-form"><h1>Reset Password</h1><p class="sub">Choose a new password. Reset links expire after 30 minutes.</p><label>New password<span class="field"><input name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required placeholder="At least 8 characters"></span></label><label>Confirm password<span class="field"><input name="confirm" type="password" minlength="8" maxlength="72" autocomplete="new-password" required placeholder="Enter it again"></span></label><div class="err" id="reset-error" role="alert"></div><button class="signin" type="submit">Save new password</button></form></section>`;
     const resetForm = $('#reset-password-form');
     resetForm.onsubmit = async event => {
       event.preventDefault();
