@@ -257,12 +257,49 @@ function login() {
       <label>Username<span class="field"><i>${ICON.user}</i><input name="u" autocomplete="username" placeholder="Enter your username" maxlength="50" required></span></label>
       <label>Password<span class="field"><i>${ICON.lock}</i><input name="p" type="password" autocomplete="current-password" placeholder="Enter your password" required minlength="8" maxlength="72"><button type="button" class="eye" id="eye" aria-label="Show password">${ICON.eye}</button></span></label>
       <label id="confirm-wrap" class="hidden">Confirm password<span class="field"><i>${ICON.lock}</i><input name="confirm" type="password" autocomplete="new-password" placeholder="Re-enter your password" maxlength="72"></span></label>
-      <div class="opts" id="login-options"><label class="chk"><input type="checkbox" name="r"> Remember me</label><span class="sub">Forgot your password? Contact the clinic administrator.</span></div>
+      <div class="opts" id="login-options"><label class="chk"><input type="checkbox" name="r"> Remember me</label><a class="sub" href="#" id="forgot-password">Forgot password?</a></div>
       <div class="err" id="err" role="alert"></div><button class="signin" id="submit-auth">${ICON.signin} Sign In</button>
       <p class="sub" style="margin-bottom:0"><span id="switch-label">Don't have an account?</span> <a href="#" id="switch-auth" style="color:var(--p);font-weight:600;text-decoration:none">Create account</a></p>
       <div class="notice">${ICON.lock.replace('width="17" height="17"', 'width="13" height="13"')} Passwords are stored securely using server-side hashing.</div>
     </form></section><button class="help" id="help" aria-label="Help">?</button></div>`;
   const f = $('#lf');
+  const resetMatch = location.hash.match(/^#reset=([a-f0-9]{64})$/i);
+  if (resetMatch) {
+    const resetToken = resetMatch[1].toLowerCase();
+    app.innerHTML = `<section class="rp" style="min-height:100vh"><form id="reset-password-form"><h1>Reset Password</h1><p class="sub">Choose a new password. Reset links expire after 30 minutes.</p><label>New password<span class="field"><input name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required placeholder="At least 8 characters"></span></label><label>Confirm password<span class="field"><input name="confirm" type="password" minlength="8" maxlength="72" autocomplete="new-password" required placeholder="Enter it again"></span></label><div class="err" id="reset-error" role="alert"></div><button class="signin" type="submit">Save new password</button></form></section>`;
+    const resetForm = $('#reset-password-form');
+    resetForm.onsubmit = async event => {
+      event.preventDefault();
+      const password = resetForm.password.value;
+      if (password.length < 8 || password.length > 72) { $('#reset-error').textContent = 'Password must be between 8 and 72 bytes.'; return; }
+      if (password !== resetForm.confirm.value) { $('#reset-error').textContent = 'Passwords do not match.'; return; }
+      const button = resetForm.querySelector('button');
+      button.disabled = true; button.textContent = 'Saving password…';
+      try {
+        const response = await fetch('api/password_recovery.php?action=reset', {method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({token:resetToken,password})});
+        const result = await response.json().catch(()=>({success:false,message:'Invalid server response.'}));
+        if (!response.ok || !result.success) throw new Error(result.message || 'Unable to reset password.');
+        location.hash = '';
+        login();
+        $('#err').textContent = result.message;
+      } catch (error) { $('#reset-error').textContent = error.message; button.disabled = false; button.textContent = 'Save new password'; }
+    };
+    return;
+  }
+  $('#forgot-password').onclick = async event => {
+    event.preventDefault();
+    const email = prompt('Enter the email address associated with your VETCARE account:');
+    if (email === null || !email.trim()) return;
+    const link = $('#forgot-password');
+    link.textContent = 'Sending recovery email…'; link.setAttribute('aria-disabled','true');
+    try {
+      const response = await fetch('api/password_recovery.php?action=request', {method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({email:email.trim()})});
+      const result = await response.json().catch(()=>({success:false,message:'Invalid server response.'}));
+      if (!response.ok || !result.success) throw new Error(result.message || 'Unable to request password recovery.');
+      $('#err').textContent = result.message;
+    } catch (error) { $('#err').textContent = error.message; }
+    finally { link.textContent = 'Forgot password?'; link.removeAttribute('aria-disabled'); }
+  };
   function setMode(mode) {
     authMode = mode;
     const signup = mode === 'signup';
