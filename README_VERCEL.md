@@ -41,7 +41,15 @@ Do not commit a real `.env` file (`.gitignore` already blocks it).
 | `SUPABASE_SERVICE_KEY` | the service_role key |
 | `SUPABASE_BUCKET` | `pet-photos` |
 
-Add `DB_PASSWORD` and `SUPABASE_SERVICE_KEY` to both Preview and Production. This testing project currently uses the same Supabase project and its `postgres` database for both environments. The Vercel environment-variable audit confirmed that `DB_NAME=postgres` is configured for Preview and Production. If Preview must be isolated, create a separate Supabase project and set Preview-specific `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `SUPABASE_URL`, and `SUPABASE_SERVICE_KEY` values. Do not point Preview at a database containing production records when running destructive tests. Vercel currently reports Authentication/SSO protection for non-custom domains on this testing project; its `*.vercel.app` URLs should not be used as the public Pet Owner URL while that protection is enabled. Attach a public custom domain or change the protection scope to preview-only before public launch, while keeping Preview protected. Password recovery is administrator-assisted; no email provider or custom domain is required. Keep Preview protected and do not use protected preview URLs as public Pet Owner URLs.
+Add `DB_PASSWORD` and `SUPABASE_SERVICE_KEY` to both Preview and Production. **Environment isolation (required before QA):**
+- Create a *separate* Supabase staging project. Run the full `supabase/schema.sql` and every migration in `supabase/migrations/` there; create its own `pet-photos` bucket and staging-only users/data.
+- Vercel > Project > Settings > Environment Variables: set the following variables for **Preview only**, using staging values (never copy Production values): `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET`. Keep Production variables connected only to the production Supabase project. Remove Preview scope from production secrets; redeploy Preview after saving.
+- Verify the Preview deployment's `/api/health.php` and confirm its Supabase project ref and test-only records before running destructive tests.
+
+**Public Production access / protected Preview:**
+- Vercel > Project > Settings > Deployment Protection. Keep Preview deployments protected by SSO.
+- For Production, either add a custom domain under Settings > Domains, configure its DNS and verify it, then confirm the custom domain is not covered by deployment protection; or set Deployment Protection to apply to Preview only / exclude Production. Do not disable protection for Preview.
+- Test Production sign-in in a private browser using the public domain, and test that a Preview URL still requires SSO. Do not change live secrets as part of code deployment.
 
 ## 4. Check it works
 Open `https://YOUR-SITE.vercel.app/api/health.php`. You should see `"ok":true` with every item `true`.
