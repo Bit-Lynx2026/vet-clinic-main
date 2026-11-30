@@ -1438,3 +1438,31 @@ html:not(.theme-dark) .ov-app .ov-home-empty p,
 html:not(.theme-dark) .ov-app button small,
 html:not(.theme-dark) .ov-app footer,
 html:not(.theme-dark) .ov-app footer small { color: #475569; }
+
+
+/* Dark-mode form surfaces: prevent owner forms and settings panels from staying white. */
+.ov-app.theme-dark :is(
+  form, .ov-form, .ov-form-card, .ov-form-section, .ov-card, .ov-panel,
+  .ov-mbox, .ov-modal, .ov-dialog, .ov-settings-signout,
+  .ov-home-stats article, .ov-home-panel, .ov-home-pet,
+  .ov-slots, .ov-appt, .ov-pet, .ov-ghost
+) {
+  background-color: #233229;
+  color: #e4ebe6;
+  border-color: #35483c;
+}
+.ov-app.theme-dark :is(form, .ov-form, .ov-form-card, .ov-form-section, .ov-mbox, .ov-modal, .ov-dialog) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background-color: #17221b;
+  color: #e4ebe6;
+  border-color: #46564c;
+  color-scheme: dark;
+}
+.ov-app.theme-dark :is(form, .ov-form, .ov-form-card, .ov-form-section, .ov-mbox, .ov-modal, .ov-dialog) :is(input, select, textarea)::placeholder {
+  color: #9aa99f;
+}
+html.theme-dark :is(.ov-mbox, .ov-modal, .ov-dialog) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background-color: #17221b;
+  color: #e4ebe6;
+  border-color: #46564c;
+  color-scheme: dark;
+}
