@@ -34,7 +34,7 @@
   "crons": [
     {
       "path": "/api/cron/cleanup_photos.php",
-      "schedule": "*/15 * * * *"
+      "schedule": "0 3 * * *"
     }
   ]
 }
