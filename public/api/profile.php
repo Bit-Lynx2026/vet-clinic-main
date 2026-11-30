@@ -8,7 +8,6 @@ function profile_reply(int $code,array $body): never { http_response_code($code)
 $account=$_SESSION['account']??null;
 if(!is_array($account)||empty($account['id'])) profile_reply(401,['success'=>false,'message'=>'Please sign in again.']);
 $uid=(int)$account['id'];
-retry_photo_cleanup($pdo,10);
 try {
  if($_SERVER['REQUEST_METHOD']==='GET'){
   $s=$pdo->prepare('SELECT id,full_name,email,phone,address,avatar_path,role,username FROM users WHERE id=?');$s->execute([$uid]);$u=$s->fetch();
