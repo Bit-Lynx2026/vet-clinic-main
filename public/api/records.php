@@ -118,8 +118,7 @@ try {
             $history = $pdo->prepare("SELECT (SELECT COUNT(*) FROM medical_reports WHERE pet_id=?) + (SELECT COUNT(*) FROM vaccinations WHERE pet_id=?) + (SELECT COUNT(*) FROM appointments WHERE pet_id=?)");
             $history->execute([$id, $id, $id]);
             if ((int)$history->fetchColumn() > 0) rec_fail('This pet has appointment or clinic medical history, so it cannot be deleted. Keep the record to preserve its history.', 409);
-            $pdo->prepare('DELETE FROM pets WHERE id=?')->execute([$id]);
-            delete_pet_photo($pet['photo_path'], $pdo);
+            archive_and_delete_record($pdo, 'pets', $id, (int)$account['id'], 'Deleted from clinic pet records');
             rec_reply(200, ['success'=>true, 'message'=>'Record deleted.']);
         }
     }
@@ -146,8 +145,7 @@ try {
             rec_reply(201, ['success'=>true, 'message'=>'Record added.', 'id'=>$newId]);
         }
         if ($action === 'delete') {
-            $d = $pdo->prepare('DELETE FROM vaccinations WHERE id=?'); $d->execute([$id]);
-            if (!$d->rowCount()) rec_fail('Vaccination record not found.', 404);
+            archive_and_delete_record($pdo, 'vaccinations', $id, (int)$account['id'], 'Deleted from vaccination records');
             rec_reply(200, ['success'=>true, 'message'=>'Record deleted.']);
         }
     }
@@ -217,8 +215,7 @@ try {
             if (!$listing) rec_fail('Adoption record not found.', 404);
             $history = $pdo->prepare('SELECT COUNT(*) FROM adoption_applications WHERE adoption_id=?'); $history->execute([$id]);
             if ((int)$history->fetchColumn() > 0) rec_fail('This adoption listing has application history, so it cannot be deleted. Keep the record for clinic reference.', 409);
-            $d = $pdo->prepare('DELETE FROM adoption_records WHERE id=?'); $d->execute([$id]);
-            delete_pet_photo($listing['photo_path'], $pdo);
+            archive_and_delete_record($pdo, 'adoption_records', $id, (int)$account['id'], 'Deleted adoption listing');
             rec_reply(200, ['success'=>true, 'message'=>'Adoption listing deleted.']);
         }
     }
