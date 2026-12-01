@@ -367,6 +367,7 @@ const NAV = [
   ["medical-reports", "🩺", "Medical Reports"],
   ["SYSTEM"],
   ["users", "👥", "Users"],
+  ["deleted-records", "♻️", "Deleted Records"],
   ["settings", "⚙️", "Settings"],
   ["profile", "👤", "My Profile"],
 ];
@@ -425,6 +426,7 @@ const PAGES = {
   adoption: pAdopt,
   "medical-reports": pMedicalReports,
   users: pUsers,
+  "deleted-records": pDeletedRecords,
   settings: pSettings,
   profile: pProfile,
 };
@@ -704,6 +706,21 @@ function openReschedule(dbId) {
   };
 }
 
+async function pDeletedRecords() {
+  const content = $('#content');
+  content.innerHTML = '<div class="card"><h3>Deleted Records</h3><p class="mu">Loading recoverable records…</p></div>';
+  try {
+    const response = await fetch('api/deleted_records.php', {credentials:'same-origin',headers:{Accept:'application/json'}});
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.message || 'Could not load deleted records.');
+    const rows = result.records || [];
+    const labels = {pets:'Pet profile',vaccinations:'Vaccination',adoption_records:'Adoption listing',users:'Staff account',clinic_closures:'Clinic closure'};
+    content.innerHTML = `<div class="card"><div class="ch"><h3>Deleted Records</h3><button class="btn sm" data-act="deleted-reload">Refresh</button></div><p class="mu">Only records deleted through supported VETCARE actions are listed. Restore can fail if a dependency or unique value conflicts.</p>${rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Type</th><th>ID</th><th>Deleted</th><th>Reason</th><th>Actions</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(labels[r.entity_type]||r.entity_type)}</td><td>${esc(String(r.original_id))}</td><td>${esc(new Date(r.deleted_at).toLocaleString())}</td><td>${esc(r.deletion_reason||'—')}</td><td><button class="btn sm" data-act="deleted-restore" data-i="${Number(r.id)}">Restore</button> <button class="btn sm red" data-act="deleted-purge" data-i="${Number(r.id)}">Permanently delete</button></td></tr>`).join('')}</tbody></table></div>` : '<p>No deleted records are available to restore.</p>'}</div>`;
+  } catch (error) {
+    content.innerHTML = `<div class="card"><h3>Deleted Records</h3><p class="err">${esc(error.message)}</p><button class="btn" data-act="deleted-reload">Try again</button></div>`;
+  }
+}
+
 function render() {
   if (!state.user) return login();
   if (state.account?.role === "Pet Owner") {
@@ -717,6 +734,9 @@ function render() {
   const isAdmin = state.account?.role === 'Administrator';
   const usersNav = $('.nav[data-go="users"]');
   if (usersNav) usersNav.classList.toggle('hidden', !isAdmin);
+  const deletedNav = $('.nav[data-go="deleted-records"]');
+  if (deletedNav) deletedNav.classList.toggle('hidden', !isAdmin);
+  if (state.page === 'deleted-records' && !isAdmin) state.page = 'dashboard';
   if (state.page === 'users' && !isAdmin) state.page = 'dashboard';
   $("#ttl").textContent = NAV_LABEL[state.page];
   $$(".nav").forEach((b) =>
@@ -1642,6 +1662,12 @@ async function reviewAdoptionApplication(id, decision) {
 
 
 function act(a, k, i) {
+  if (a === 'deleted-reload') { pDeletedRecords(); }
+  else if (a === 'deleted-restore' || a === 'deleted-purge') {
+    const restore = a === 'deleted-restore';
+    const message = restore ? 'Restore this deleted record?' : 'Permanently remove the archived data? This cannot be undone.';
+    if (confirm(message)) fetch('api/deleted_records.php?action='+(restore?'restore':'purge'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({archive_id:i})}).then(async r=>{const x=await r.json();if(!r.ok||!x.success)throw new Error(x.message||'Action failed.');toast(x.message);pDeletedRecords();}).catch(e=>alert(e.message));
+  }
   if (a === 'reload-appointments') { state.apptDbLoaded = false; state.apptLoadError = ''; render(); }
   else if (a === 'reload-medical-reports') { pMedicalReports(); }
   else if (a === 'medical-report-history') { showMedicalReportHistory(i); }
