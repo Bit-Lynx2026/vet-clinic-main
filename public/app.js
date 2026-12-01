@@ -613,6 +613,36 @@ function apptActions(a) {
   if (a.status === "In Progress") return report || '<small>Visit in progress with assigned veterinarian</small>';
   return report || `<small>Clinic action: ${esc(a.status)}</small>`;
 }
+function decodeMedicationRecord(value) {
+  const raw=String(value||'');
+  if(!raw.startsWith('RXMEDS1:')) return {structured:false,items:[],notes:'',legacy:raw};
+  try { const parsed=JSON.parse(raw.slice(8)); if(parsed&&parsed.version===1&&Array.isArray(parsed.items)) return {structured:true,items:parsed.items,notes:String(parsed.notes||''),legacy:''}; } catch(e) {}
+  return {structured:false,items:[],notes:'',legacy:raw};
+}
+function medicationSummary(value) {
+  const record=decodeMedicationRecord(value);
+  if(!record.structured) return record.legacy;
+  const lines=record.items.map((m,i)=>[(i+1)+'. '+m.name,'Dose: '+m.dose,'Route: '+m.route,'Frequency: '+m.frequency,'Duration: '+m.duration,m.instructions?'Instructions: '+m.instructions:''].filter(Boolean).join(' · '));
+  if(record.notes) lines.push('Medication notes: '+record.notes);
+  return lines.join('\n') || '—';
+}
+function medicationEditorHtml(value='') {
+  const record=decodeMedicationRecord(value), items=record.structured?record.items:[{}];
+  const rowHtml=m=>'<div class="card rx-medication-row" style="padding:12px;margin:8px 0"><div class="fg"><label>Medication name<input data-rx="name" maxlength="160" value="'+esc(m.name||'')+'" placeholder="Medication name"></label><label>Dose<input data-rx="dose" maxlength="100" value="'+esc(m.dose||'')+'" placeholder="Dose and unit"></label><label>Route<input data-rx="route" maxlength="80" value="'+esc(m.route||'')+'" placeholder="Oral, topical, etc."></label><label>Frequency<input data-rx="frequency" maxlength="120" value="'+esc(m.frequency||'')+'" placeholder="How often"></label><label>Duration<input data-rx="duration" maxlength="120" value="'+esc(m.duration||'')+'" placeholder="How long"></label><label>Instructions<textarea data-rx="instructions" maxlength="1000" rows="2" placeholder="Additional directions">'+esc(m.instructions||'')+'</textarea></label></div><button type="button" class="btn ghost" data-rx-remove>Remove medication</button></div>';
+  return '<section class="rx-medications"><h3>Medication / Prescription</h3><p class="mu">Enter the veterinarian-prescribed details for each medication.</p><div data-rx-rows>'+items.map(rowHtml).join('')+'</div><button type="button" class="btn ghost" data-rx-add>＋ Add medication</button><label>Medication notes<textarea name="medication_notes" maxlength="2000" rows="2">'+esc(record.structured?record.notes:'')+'</textarea></label>'+(record.legacy?'<label>Existing medication record (legacy text)<textarea name="medication" maxlength="5000" rows="3">'+esc(record.legacy)+'</textarea><small class="mu">The legacy entry is retained unless replaced.</small>':'<input type="hidden" name="medication" value="">')+'</section>';
+}
+function bindMedicationEditor(form) {
+  const rows=form.querySelector('[data-rx-rows]');
+  const template=()=>'<div class="card rx-medication-row" style="padding:12px;margin:8px 0"><div class="fg"><label>Medication name<input data-rx="name" maxlength="160" placeholder="Medication name"></label><label>Dose<input data-rx="dose" maxlength="100" placeholder="Dose and unit"></label><label>Route<input data-rx="route" maxlength="80" placeholder="Oral, topical, etc."></label><label>Frequency<input data-rx="frequency" maxlength="120" placeholder="How often"></label><label>Duration<input data-rx="duration" maxlength="120" placeholder="How long"></label><label>Instructions<textarea data-rx="instructions" maxlength="1000" rows="2" placeholder="Additional directions"></textarea></label></div><button type="button" class="btn ghost" data-rx-remove>Remove medication</button></div>';
+  form.addEventListener('click',event=>{
+    if(event.target.closest('[data-rx-add]')) { if(rows.children.length>=20) return alert('You can add up to 20 medications.'); rows.insertAdjacentHTML('beforeend',template()); }
+    if(event.target.closest('[data-rx-remove]')) { const row=event.target.closest('.rx-medication-row'); if(rows.children.length>1) row.remove(); else row.querySelectorAll('input,textarea').forEach(el=>el.value=''); }
+  });
+}
+function collectMedicationEntries(form) {
+  return [...form.querySelectorAll('.rx-medication-row')].map(row=>Object.fromEntries([...row.querySelectorAll('[data-rx]')].map(el=>[el.dataset.rx,el.value.trim()]))).filter(item=>Object.values(item).some(Boolean));
+}
+
 function openMedicalReport(dbId) {
   const a = D.appointments.find(x => x.dbId === dbId);
   if (!a) return;
@@ -623,15 +653,15 @@ function openMedicalReport(dbId) {
       <label>Symptoms<textarea name="symptoms" required maxlength="5000" rows="3"></textarea></label>
       <label>Observations<textarea name="observations" maxlength="5000" rows="3"></textarea></label>
       <label>Treatment<textarea name="treatment" required maxlength="5000" rows="3"></textarea></label>
-      <label>Medication<textarea name="medication" maxlength="5000" rows="3"></textarea></label>
+      ${medicationEditorHtml()}
       <label>Recommendations<textarea name="recommendations" maxlength="5000" rows="3"></textarea></label>
       <label>Follow-up date<input type="date" name="follow_up_date" min="${TODAY_ISO}"></label>
     </div><div class="err" id="report-error"></div><div class="acts"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn" id="report-save">Save Report &amp; Complete Appointment</button></div></form>`);
-  const f=$('form',m), err=$('#report-error',m), btn=$('#report-save',m);
+  const f=$('form',m), err=$('#report-error',m), btn=$('#report-save',m); bindMedicationEditor(f);
   f.onsubmit=async e=>{
     e.preventDefault(); btn.disabled=true; err.textContent='Saving…';
     try {
-      const response=await fetch('api/medical_reports.php?action=save',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({appointment_id:dbId,...Object.fromEntries(new FormData(f))})});
+      const response=await fetch('api/medical_reports.php?action=save',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({appointment_id:dbId,...Object.fromEntries(new FormData(f)),medications:collectMedicationEntries(f)})});
       const result=await response.json().catch(()=>({success:false,message:'Invalid server response.'}));
       if(!response.ok||!result.success) throw new Error(result.message||'Unable to save report.');
       m.remove(); await loadAppointmentsFromDatabase(); render(); toast(result.message);
@@ -1145,7 +1175,7 @@ async function showMedicalReportHistory(id) {
     target.className = '';
     target.innerHTML = rows.length ? rows.map((row,index) => {
       const s = row.report_snapshot || {};
-      const fields = [['Diagnosis',s.diagnosis],['Symptoms',s.symptoms],['Observations',s.observations],['Treatment',s.treatment],['Medication',s.medication],['Recommendations',s.recommendations],['Follow-up',s.follow_up_date || 'Not scheduled']];
+      const fields = [['Diagnosis',s.diagnosis],['Symptoms',s.symptoms],['Observations',s.observations],['Treatment',s.treatment],['Medication',medicationSummary(s.medication)],['Recommendations',s.recommendations],['Follow-up',s.follow_up_date || 'Not scheduled']];
       return '<section class="card" style="margin:10px 0;padding:12px"><b>Revision ' + (rows.length-index) + '</b><p class="mu">' + esc(String(row.revision_at || '').replace('T',' ').replace('Z',' UTC')) + '</p><div class="medical-report-fields">' + fields.map(([label,value]) => '<section><b>' + label + '</b><p>' + esc(value || '—') + '</p></section>').join('') + '</div></section>';
     }).join('') : '<p class="mu">No previous revisions. This report has not been edited since it was first saved.</p>';
   } catch (error) { target.className = 'err'; target.textContent = error.message || 'Could not load revision history.'; }
@@ -1164,15 +1194,15 @@ async function openMedicalReportEdit(reportId) {
       <label>Symptoms<textarea name="symptoms" required maxlength="5000" rows="3">${esc(report.symptoms || '')}</textarea></label>
       <label>Observations<textarea name="observations" maxlength="5000" rows="3">${esc(report.observations || '')}</textarea></label>
       <label>Treatment<textarea name="treatment" required maxlength="5000" rows="3">${esc(report.treatment || '')}</textarea></label>
-      <label>Medication<textarea name="medication" maxlength="5000" rows="3">${esc(report.medication || '')}</textarea></label>
+      ${medicationEditorHtml(report.medication || '')}
       <label>Recommendations<textarea name="recommendations" maxlength="5000" rows="3">${esc(report.recommendations || '')}</textarea></label>
       <label>Follow-up date<input type="date" name="follow_up_date" min="${TODAY_ISO}" value="${esc(String(report.follow_up_date || '').slice(0,10))}"></label>
     </div><div class="err" id="report-edit-error"></div><div class="acts"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn" id="report-edit-save">Save Revision</button></div></form>`);
-  const form = $('form', m), error = $('#report-edit-error', m), button = $('#report-edit-save', m);
+  const form = $('form', m), error = $('#report-edit-error', m), button = $('#report-edit-save', m); bindMedicationEditor(form);
   form.onsubmit = async event => {
     event.preventDefault(); button.disabled = true; error.textContent = 'Saving revision…';
     try {
-      const response = await fetch('api/medical_reports.php?action=save', {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({appointment_id:Number(report.appointment_id),...Object.fromEntries(new FormData(form))})});
+      const response = await fetch('api/medical_reports.php?action=save', {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({appointment_id:Number(report.appointment_id),...Object.fromEntries(new FormData(form)),medications:collectMedicationEntries(form)})});
       const result = await response.json().catch(() => ({success:false,message:'Invalid server response.'}));
       if (!response.ok || !result.success) throw new Error(result.message || 'Unable to save revision.');
       m.remove(); await pMedicalReports(); toast(result.message || 'Medical report revision saved.');

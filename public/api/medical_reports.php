@@ -53,7 +53,31 @@ try {
     $input = json_decode(file_get_contents('php://input') ?: '{}', true); if (!is_array($input)) $input = [];
     $appointmentId = (int)($input['appointment_id'] ?? 0); if ($appointmentId < 1) report_reply(422, ['success'=>false,'message'=>'Select a valid appointment.']);
     $diagnosis=report_text($input,'diagnosis',5000,true); $symptoms=report_text($input,'symptoms',5000,true); $observations=report_text($input,'observations',5000);
-    $treatment=report_text($input,'treatment',5000,true); $medication=report_text($input,'medication',5000); $recommendations=report_text($input,'recommendations',5000);
+    $treatment=report_text($input,'treatment',5000,true); $legacyMedication=report_text($input,'medication',5000); $recommendations=report_text($input,'recommendations',5000);
+    $medicationNotes=report_text($input,'medication_notes',2000);
+    $medicationEntries=$input['medications']??null;
+    if (is_array($medicationEntries)) {
+        if (count($medicationEntries)>20) report_reply(422,['success'=>false,'message'=>'You can add up to 20 medications per report.']);
+        $normalized=[];
+        foreach ($medicationEntries as $index=>$entry) {
+            if (!is_array($entry)) report_reply(422,['success'=>false,'message'=>'Invalid medication entry.']);
+            $item=[];
+            foreach (['name'=>160,'dose'=>100,'route'=>80,'frequency'=>120,'duration'=>120,'instructions'=>1000] as $key=>$limit) {
+                $value=trim((string)($entry[$key]??''));
+                if (mb_strlen($value)>$limit) report_reply(422,['success'=>false,'message'=>'Medication '.($index+1).' '.$key.' is too long.']);
+                $item[$key]=$value;
+            }
+            if ($item['name']==='' || $item['dose']==='' || $item['route']==='' || $item['frequency']==='' || $item['duration']==='') report_reply(422,['success'=>false,'message'=>'Complete medication name, dose, route, frequency and duration for each medication.']);
+            $normalized[]=$item;
+        }
+        if ($normalized || $medicationNotes!=='') {
+            $medication='RXMEDS1:'.json_encode(['version'=>1,'items'=>$normalized,'notes'=>$medicationNotes],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+        } else {
+            $medication=$legacyMedication;
+        }
+    } else {
+        $medication=$legacyMedication;
+    }
     $followUp=trim((string)($input['follow_up_date'] ?? ''));
     if ($followUp !== '' && !valid_date_string($followUp)) report_reply(422,['success'=>false,'message'=>'Enter a valid follow-up date.']);
     if ($followUp !== '' && $followUp < date('Y-m-d')) report_reply(422,['success'=>false,'message'=>'Follow-up date cannot be in the past.']);
