@@ -541,10 +541,23 @@ function ovPetDelete(p) {
 /* =====================================================================
    Medical records, personal information, settings
    ===================================================================== */
+function ownerMedicationSummary(value) {
+  const raw=String(value||'');
+  if(!raw.startsWith('RXMEDS1:')) return raw;
+  try {
+    const parsed=JSON.parse(raw.slice(8));
+    if(parsed&&parsed.version===1&&Array.isArray(parsed.items)) {
+      const lines=parsed.items.map((m,i)=>[(i+1)+'. '+m.name,'Dose: '+m.dose,'Route: '+m.route,'Frequency: '+m.frequency,'Duration: '+m.duration,m.instructions?'Instructions: '+m.instructions:''].filter(Boolean).join(' · '));
+      if(parsed.notes) lines.push('Medication notes: '+parsed.notes);
+      return lines.join('\n');
+    }
+  } catch(e) {}
+  return raw;
+}
 function ovPageRecords() {
   const v = ownerData.vaccinations, reports = ownerData.medical_reports || [];
   return `<div class="ov-intro"><div><span class="ov-eyebrow">HEALTH HISTORY</span><h2>Medical Records</h2><p>View veterinarian reports, vaccination history and follow-up instructions for your pets.</p></div></div>
-  <section class="ov-card"><h3>Veterinarian Medical Reports</h3>${reports.length ? reports.map(r => `<article class="ov-record-report"><div class="ov-who">${petImg({photo_path:r.pet_photo,species:r.pet_species,name:r.pet_name},'xs')}<div><b>${esc(r.pet_name)}</b><small>${esc(ownerDate(r.appointment_date))} · ${esc(r.veterinarian || 'Veterinarian')}</small></div></div><div class="ov-grid"><div><b>Diagnosis</b><p>${esc(r.diagnosis)}</p></div><div><b>Symptoms</b><p>${esc(r.symptoms)}</p></div><div><b>Observations</b><p>${esc(r.observations || '—')}</p></div><div><b>Treatment</b><p>${esc(r.treatment)}</p></div><div><b>Medication</b><p>${esc(r.medication || '—')}</p></div><div><b>Recommendations</b><p>${esc(r.recommendations || '—')}</p></div><div><b>Follow-up date</b><p>${esc(r.follow_up_date ? ownerDate(r.follow_up_date) : 'Not scheduled')}</p></div></div></article>`).join('') : `<div class="ov-empty"><span>🩺</span><b>No veterinarian reports yet</b><p>Reports submitted after your pet's consultation will appear here.</p></div>`}</section>
+  <section class="ov-card"><h3>Veterinarian Medical Reports</h3>${reports.length ? reports.map(r => `<article class="ov-record-report"><div class="ov-who">${petImg({photo_path:r.pet_photo,species:r.pet_species,name:r.pet_name},'xs')}<div><b>${esc(r.pet_name)}</b><small>${esc(ownerDate(r.appointment_date))} · ${esc(r.veterinarian || 'Veterinarian')}</small></div></div><div class="ov-grid"><div><b>Diagnosis</b><p>${esc(r.diagnosis)}</p></div><div><b>Symptoms</b><p>${esc(r.symptoms)}</p></div><div><b>Observations</b><p>${esc(r.observations || '—')}</p></div><div><b>Treatment</b><p>${esc(r.treatment)}</p></div><div><b>Medication</b><p>${esc(ownerMedicationSummary(r.medication) || '—')}</p></div><div><b>Recommendations</b><p>${esc(r.recommendations || '—')}</p></div><div><b>Follow-up date</b><p>${esc(r.follow_up_date ? ownerDate(r.follow_up_date) : 'Not scheduled')}</p></div></div></article>`).join('') : `<div class="ov-empty"><span>🩺</span><b>No veterinarian reports yet</b><p>Reports submitted after your pet's consultation will appear here.</p></div>`}</section>
   <section class="ov-card"><h3>Vaccination History</h3>${v.length ? `<div class="ov-tablewrap"><table class="ov-table"><thead><tr><th>Pet</th><th>Vaccine</th><th>Date given</th><th>Next due</th><th>Veterinarian</th><th>Notes</th></tr></thead><tbody>${v.map(x => `<tr><td><div class="ov-who">${petImg({ photo_path: x.pet_photo, species: x.pet_species, name: x.pet_name }, 'xs')}<b>${esc(x.pet_name)}</b></div></td><td>💉 ${esc(x.vaccine)}</td><td>${esc(ownerDate(x.date_given))}</td><td>${esc(ownerDate(x.next_due))} ${x.next_due && String(x.next_due) < ownerToday() ? ownerBadge('Overdue') : ''}</td><td>${esc(ovVet(x.veterinarian))}</td><td>${esc(x.notes || '—')}</td></tr>`).join('')}</tbody></table></div>` : `<div class="ov-empty"><span>💚</span><b>No vaccination records yet</b><p>Vaccination records recorded by the clinic will appear here.</p></div>`}</section>`;
 }
 function ovPageAdoption() {
