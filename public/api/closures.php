@@ -96,10 +96,8 @@ try {
     if ($action === 'delete') {
         $id = (int)($in['id'] ?? 0);
         if (!$id) closure_reply(422, ['success'=>false,'message'=>'Invalid closure.']);
-        $deleted = with_slot_lock($pdo, function () use ($pdo, $id) {
-            $d = $pdo->prepare('DELETE FROM clinic_closures WHERE id=?');
-            $d->execute([$id]);
-            return $d->rowCount();
+        $deleted = with_slot_lock($pdo, function () use ($pdo, $id, $account) {
+            return archive_and_delete_record($pdo, 'clinic_closures', $id, (int)$account['id'], 'Clinic closure removed');
         });
         if (!$deleted) closure_reply(404, ['success'=>false,'message'=>'That closure was not found.']);
         closure_reply(200, ['success'=>true,'message'=>'Closure removed. That time can be booked again.']);

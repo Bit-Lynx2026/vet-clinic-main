@@ -1,5 +1,38 @@
 <?php
 declare(strict_types=1);
+
+/** Save a full row snapshot before a supported record is permanently removed. */
+function archive_deleted_record(PDO $pdo, string $table, int $recordId, int $actorId, ?string $reason = null): int {
+    $allowed = ['pets','vaccinations','adoption_records','users','clinic_closures'];
+    if (!in_array($table, $allowed, true) || $recordId < 1) throw new InvalidArgumentException('Unsupported archive target.');
+    $q = $pdo->prepare("SELECT * FROM public.{$table} WHERE id = ?");
+    $q->execute([$recordId]);
+    $row = $q->fetch(PDO::FETCH_ASSOC);
+    if (!$row) throw new RuntimeException('Record not found for archive.');
+    $ins = $pdo->prepare('INSERT INTO public.deleted_records (entity_type, original_id, record_snapshot, deleted_by, deletion_reason) VALUES (?, ?, CAST(? AS jsonb), ?, ?) RETURNING id');
+    $ins->execute([$table, $recordId, json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $actorId ?: null, $reason]);
+    return (int)$ins->fetchColumn();
+}
+
+/** Archive and delete atomically so failed deletes do not create stale recovery entries. */
+function archive_and_delete_record(PDO $pdo, string $table, int $recordId, int $actorId, ?string $reason = null): int {
+    $ownTransaction = !$pdo->inTransaction();
+    if ($ownTransaction) $pdo->beginTransaction();
+    try {
+        $archiveId = archive_deleted_record($pdo, $table, $recordId, $actorId, $reason);
+        $allowed = ['pets','vaccinations','adoption_records','users','clinic_closures'];
+        if (!in_array($table, $allowed, true)) throw new InvalidArgumentException('Unsupported archive target.');
+        $delete = $pdo->prepare("DELETE FROM public.{$table} WHERE id=?");
+        $delete->execute([$recordId]);
+        if (!$delete->rowCount()) throw new RuntimeException('Record was not deleted.');
+        if ($ownTransaction) $pdo->commit();
+        return $archiveId;
+    } catch (Throwable $e) {
+        if ($ownTransaction && $pdo->inTransaction()) $pdo->rollBack();
+        throw $e;
+    }
+}
+
 /**
  * Shared helpers for the appointment availability + notification features.
  * Used by api/owner.php (pet owners) and api/appointments.php (clinic staff).

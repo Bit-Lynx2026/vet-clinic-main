@@ -25,7 +25,7 @@ if (($_GET['deep'] ?? '') !== '1') {
 $requiredTables = [
     'users', 'pets', 'appointments', 'vaccinations', 'adoption_records',
     'adoption_applications', 'clinic_settings', 'notifications',
-    'clinic_closures', 'medical_reports', 'medical_report_history',
+    'clinic_closures', 'medical_reports', 'medical_report_history', 'deleted_records',
     'photo_cleanup_queue', 'auth_rate_limits'
 ];
 $out = [
@@ -71,7 +71,8 @@ $requiredColumns = [
     'clinic_closures' => ['id','closure_date','start_time','end_time','type','reason','created_by','created_at'],
     'photo_cleanup_queue' => ['id','object_path','attempts','updated_at'],
     'auth_rate_limits' => ['bucket_key','window_started_at','attempts'],
-    'php_sessions' => ['id','data','updated_at']
+    'php_sessions' => ['id','data','updated_at'],
+    'deleted_records' => ['id','entity_type','original_id','record_snapshot','deleted_by','deleted_at','restored_by','restored_at','purged_by','purged_at']
 ];
 try {
     $presentColumns = [];
