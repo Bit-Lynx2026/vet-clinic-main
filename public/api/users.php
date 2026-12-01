@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/helpers.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -182,7 +183,7 @@ try {
             }
             respond(200, ['success'=>true, 'message'=>'This staff account is linked to clinic history, so it was deactivated instead of deleted.']);
         }
-        $pdo->prepare('DELETE FROM users WHERE id = ?')->execute([$id]);
+        archive_and_delete_record($pdo, 'users', $id, $meId, 'Staff account deleted by administrator');
         respond(200, ['success'=>true, 'message'=>'User deleted.']);
     }
 
