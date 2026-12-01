@@ -311,8 +311,7 @@ try {
         $hist = $pdo->prepare("SELECT (SELECT COUNT(*) FROM medical_reports WHERE pet_id=?) + (SELECT COUNT(*) FROM vaccinations WHERE pet_id=?) + (SELECT COUNT(*) FROM appointments WHERE pet_id=?) AS c");
         $hist->execute([$petId, $petId, $petId]);
         if ((int)$hist->fetchColumn() > 0) owner_reply(409, ['success'=>false,'message'=>'This pet has appointment or clinic medical history, so it cannot be deleted online. Please contact the clinic to archive it.']);
-        $pdo->prepare('DELETE FROM pets WHERE id=?')->execute([$petId]);
-        delete_pet_photo($pet['photo_path'], $pdo);
+        archive_and_delete_record($pdo, 'pets', $petId, (int)$account['id'], 'Pet profile deleted by owner');
         owner_reply(200, ['success'=>true,'message'=>'Pet deleted.']);
     }
 
