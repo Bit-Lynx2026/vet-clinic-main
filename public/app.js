@@ -1364,7 +1364,7 @@ const FORM = {
   ],
   users: (edit, rec) => [
     F("name", "Full Name"),
-    F("role", "Role", { sel: edit ? (rec && Number(rec.id) === Number(state.account?.id) ? [rec.role] : ["Administrator", "Veterinarian", "Veterinary Staff", "Pet Owner"]) : STAFF_ROLE_OPTS }),
+    F("role", "Role", { sel: rec && !STAFF_ROLE_OPTS.includes(rec.role) ? [rec.role] : STAFF_ROLE_OPTS }),
     F("username", "Username"),
     F("email", "Email", { type: "email" }),
     F("status", "Status", { sel: ["Active", "Inactive"] }),
