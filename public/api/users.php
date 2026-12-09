@@ -18,6 +18,7 @@ if ($role !== 'Administrator') respond(403, ['success'=>false, 'message'=>'Only 
 $meId = (int)$sessionUser['id'];
 
 const STAFF_ROLES = ['Veterinarian', 'Veterinary Staff'];
+const USER_ROLES = ['Administrator', 'Veterinarian', 'Veterinary Staff', 'Pet Owner'];
 
 try {
 
@@ -82,11 +83,20 @@ try {
 
         $cur = $pdo->prepare('SELECT id, role, status, email FROM users WHERE id = ?'); $cur->execute([$id]); $row = $cur->fetch();
         if (!$row) respond(404, ['success'=>false, 'message'=>'User not found.']);
+        if (!in_array($newRole, USER_ROLES, true)) respond(422, ['success'=>false, 'message'=>'Choose a valid user role.']);
         if ($id === $meId && $status !== 'Active') respond(422, ['success'=>false, 'message'=>'You cannot deactivate your own account.']);
-        $finalRole = (string)$row['role'];
-        if (in_array($finalRole, STAFF_ROLES, true)) {
-            if (!in_array($newRole, STAFF_ROLES, true)) respond(422, ['success'=>false, 'message'=>'Choose Veterinarian or Veterinary Staff.']);
-            $finalRole = $newRole;
+        $currentRole = (string)$row['role'];
+        if ($id === $meId && $newRole !== $currentRole) {
+            respond(422, ['success'=>false, 'message'=>'You cannot change your own administrator role.']);
+        }
+        $finalRole = $newRole;
+
+        // Never allow the last active Administrator account to be demoted or deactivated.
+        if ($currentRole === 'Administrator' && ($finalRole !== 'Administrator' || $status !== 'Active')) {
+            $activeAdmins = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE role='Administrator' AND status='Active'")->fetchColumn();
+            if ($activeAdmins <= 1) {
+                respond(409, ['success'=>false, 'message'=>'At least one active Administrator account must remain. Activate or create another Administrator before changing this account.']);
+            }
         }
 
         $replacementVetId = null;
