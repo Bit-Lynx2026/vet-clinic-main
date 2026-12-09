@@ -91,14 +91,6 @@ try {
         }
         $finalRole = $newRole;
 
-        // Never allow the last active Administrator account to be demoted or deactivated.
-        if ($currentRole === 'Administrator' && ($finalRole !== 'Administrator' || $status !== 'Active')) {
-            $activeAdmins = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE role='Administrator' AND status='Active'")->fetchColumn();
-            if ($activeAdmins <= 1) {
-                respond(409, ['success'=>false, 'message'=>'At least one active Administrator account must remain. Activate or create another Administrator before changing this account.']);
-            }
-        }
-
         $replacementVetId = null;
         $leavingVeterinarian = $row['role'] === 'Veterinarian' && ($finalRole !== 'Veterinarian' || $status !== 'Active');
         if ($leavingVeterinarian) {
@@ -114,6 +106,15 @@ try {
 
         $pdo->beginTransaction();
         try {
+            // Serialize role changes so concurrent requests cannot remove the final active Administrator.
+            $pdo->query("SELECT pg_advisory_xact_lock(hashtext('vetcare_admin_role_guard'))");
+            if ($currentRole === 'Administrator' && ($finalRole !== 'Administrator' || $status !== 'Active')) {
+                $activeAdmins = $pdo->query("SELECT id FROM users WHERE role='Administrator' AND status='Active' ORDER BY id FOR UPDATE")->fetchAll(PDO::FETCH_COLUMN);
+                if (count($activeAdmins) <= 1) {
+                    $pdo->rollBack();
+                    respond(409, ['success'=>false, 'message'=>'At least one active Administrator account must remain. Activate or create another Administrator before changing this account.']);
+                }
+            }
             $versionUpdate = $pdo->prepare('UPDATE users SET full_name=?, username=?, email=?, role=?, status=?, auth_version=auth_version+1, password_reset_token_hash=NULL, password_reset_expires=NULL WHERE id=? RETURNING auth_version');
             $versionUpdate->execute([$name, $username, $email, $finalRole, $status, $id]);
             $updatedAuthVersion = (int)$versionUpdate->fetchColumn();
